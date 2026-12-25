@@ -16,6 +16,11 @@ import time
 from threading import Event, Thread
 from datetime import datetime, timezone
 
+from .network_scenarios import (
+    get_preset,
+    create_custom,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "results" / ".lab_jobs"
 HEARTBEAT = STATE / "worker.json"
@@ -24,6 +29,11 @@ STATUS = STATE / "status.json"
 LOG = STATE / "latest.log"
 ALLOWED_COUNTS = (5, 10, 20, 30)
 
+ALLOWED_MODES = (
+    "full",
+    "preset",
+    "custom",
+)
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -45,17 +55,70 @@ def read_json(path: Path) -> dict:
 
 
 def normalize_request(payload: dict) -> dict:
-    """Do not permit arbitrary command, paths, DNS addresses, or sudo args."""
-    if not isinstance(payload, dict) or payload.get("experiment") != "network":
-        raise ValueError("Only the fixed network experiment is supported")
+    """Validate bounded network experiment requests."""
+
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid request")
+
+    if payload.get("experiment") != "network":
+        raise ValueError("Only network experiments are supported")
+
     count = payload.get("count")
+
     if type(count) is not int or count not in ALLOWED_COUNTS:
         raise ValueError(f"Query count must be one of {ALLOWED_COUNTS}")
-    job_id = payload.get("id")
-    if not isinstance(job_id, str) or not job_id.isalnum() or len(job_id) > 40:
-        raise ValueError("Invalid job id")
-    return {"experiment": "network", "count": count, "id": job_id}
 
+    job_id = payload.get("id")
+
+    if (
+        not isinstance(job_id, str)
+        or not job_id.isalnum()
+        or len(job_id) > 40
+    ):
+        raise ValueError("Invalid job id")
+
+    normalized = {
+        "experiment": "network",
+        "count": count,
+        "id": job_id,
+    }
+
+    mode = payload.get("mode", "full")
+
+    if mode not in ALLOWED_MODES:
+        raise ValueError("Invalid network mode")
+
+    if "mode" in payload:
+        normalized["mode"] = mode
+
+    if mode == "preset":
+
+        name = payload.get("scenario")
+
+        if not isinstance(name, str):
+            raise ValueError("Invalid preset name")
+
+        scenario = get_preset(name)
+
+        normalized["scenario"] = scenario.name
+
+    elif mode == "custom":
+
+        rtt = payload.get("added_rtt_ms")
+        loss = payload.get("loss_pct")
+
+        if type(rtt) not in (int, float):
+            raise ValueError("RTT must be numeric")
+
+        if type(loss) not in (int, float):
+            raise ValueError("Packet loss must be numeric")
+
+        scenario = create_custom(rtt, loss)
+
+        normalized["added_rtt_ms"] = scenario.added_rtt_ms
+        normalized["loss_pct"] = scenario.loss_pct
+
+    return normalized
 
 def enqueue_network(count: int) -> str:
     """Queue one bounded network experiment only when the worker is available."""
