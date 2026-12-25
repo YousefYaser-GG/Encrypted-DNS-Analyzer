@@ -1,0 +1,19 @@
+# In the 'edns-client' namespace; requires host relay and local upstream fixture.
+servers:
+  adguard:
+    enabled: true
+    address: 10.77.0.1
+    tls_hostname: localhost
+    doh_bootstrap: 10.77.0.1
+    certificate: certs/server.crt
+    udp_port: 1053
+    dot_port: 8853
+    doh_port: 8443
+    doq_port: 8853
+query_names: [alpha.lab.test, beta.lab.test, gamma.lab.test]
+query_type: A
+expected_ipv4: 198.51.100.42
+timeout_seconds: 6
+repetitions: 30
+concurrency_levels: [1, 5, 10]
+shuffle_seed: 2026

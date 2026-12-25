@@ -1,0 +1,51 @@
+# Never publish private keys, TLS certificates, credentials or machine-specific configs.
+certs/*
+!certs/.gitkeep
+*.key
+*.pem
+.env
+.env.*
+config/private*.yaml
+
+# Generated measurements and captures (keep only explicit reviewed artifacts).
+results/*
+!results/.gitkeep
+*.pcap
+*.pcapng
+*.log
+
+# Python/editor/system
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+.DS_Store
+.vscode/
+.idea/
+
+# Downloaded servers / local runtime
+tools/
+.tmp/
+
+# Windows mark-of-the-web files after WSL extraction
+*:Zone.Identifier
+*Zone*.Identifier
+
+# Local backups
+pyproject.toml.save*
+*.bak
+
+# Local lab metadata
+.dns-lab-source
+
+# Streamlit credentials
+.streamlit/secrets.toml
+
+# Additional certificate formats
+*.p12
+*.pfx

@@ -1,0 +1,151 @@
+"""Local-only GUI job bridge for privileged network experiments.
+
+Launch in an interactive Ubuntu terminal, not as root. sudo authentication is
+requested in that terminal only. The GUI cannot run arbitrary shell commands.
+Network inputs are restricted to a fixed script and a fixed controlled fixture
+configuration. It never edits host DNS, lo, eth0, certificates or credentials.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from threading import Event, Thread
+from datetime import datetime, timezone
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE = ROOT / "results" / ".lab_jobs"
+HEARTBEAT = STATE / "worker.json"
+REQUEST = STATE / "request.json"
+STATUS = STATE / "status.json"
+LOG = STATE / "latest.log"
+ALLOWED_COUNTS = (5, 10, 20, 30)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def atomic_json(path: Path, obj: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, path)
+
+
+def read_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def normalize_request(payload: dict) -> dict:
+    """Do not permit arbitrary command, paths, DNS addresses, or sudo args."""
+    if not isinstance(payload, dict) or payload.get("experiment") != "network":
+        raise ValueError("Only the fixed network experiment is supported")
+    count = payload.get("count")
+    if type(count) is not int or count not in ALLOWED_COUNTS:
+        raise ValueError(f"Query count must be one of {ALLOWED_COUNTS}")
+    job_id = payload.get("id")
+    if not isinstance(job_id, str) or not job_id.isalnum() or len(job_id) > 40:
+        raise ValueError("Invalid job id")
+    return {"experiment": "network", "count": count, "id": job_id}
+
+
+def enqueue_network(count: int) -> str:
+    """Queue one bounded network experiment only when the worker is available."""
+    import uuid
+    if count not in ALLOWED_COUNTS:
+        raise ValueError("Invalid network query count")
+    hb = read_json(HEARTBEAT)
+    if not hb or time.time() - float(hb.get("timestamp", 0)) > 7:
+        raise RuntimeError("Network lab worker is not running")
+    current = read_json(STATUS)
+    if current.get("state") in {"queued", "running"} or REQUEST.exists():
+        raise RuntimeError("A network experiment is already queued or running")
+    job_id = uuid.uuid4().hex[:12]
+    job = {"experiment": "network", "count": count, "id": job_id}
+    atomic_json(STATUS, {**job, "state": "queued", "updated": utc_now()})
+    atomic_json(REQUEST, job)
+    return job_id
+
+
+def run_one(job: dict) -> int:
+    job = normalize_request(job)
+    args = ["bash", "scripts/run_network_suite.sh"]
+    env = os.environ.copy()
+    env.update({"EDNS_LAB_CONFIG": "config/lab-controlled.yaml",
+                "EDNS_COUNT": str(job["count"]), "PYTHONUNBUFFERED": "1"})
+    # Must run from a user-owned interactive terminal with sudo prompts available.
+    # Never elevate the Python UI server or run shell commands from form inputs.
+    atomic_json(STATUS, {**job, "state": "running", "updated": utc_now()})
+    stop_heartbeat = Event()
+    def keep_alive():
+        while not stop_heartbeat.wait(2):
+            atomic_json(HEARTBEAT, {"timestamp": time.time(), "updated": utc_now()})
+    thread = Thread(target=keep_alive, daemon=True)
+    thread.start()
+    try:
+      with LOG.open("w", encoding="utf-8") as stream:
+        stream.write(f"NETWORK JOB {job['id']} · count={job['count']}\n")
+        stream.flush()
+        proc = subprocess.Popen(args, cwd=ROOT, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, bufsize=1)
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            stream.write(line)
+            stream.flush()
+        code = proc.wait()
+    finally:
+        stop_heartbeat.set()
+        thread.join(timeout=2)
+    atomic_json(STATUS, {**job, "state": "complete" if code == 0 else "failed",
+                         "exit_code": code, "updated": utc_now(),
+                         "log": str(LOG.relative_to(ROOT))})
+    return code
+
+
+def main() -> int:
+    if os.geteuid() == 0:
+        print("Run the worker as your NORMAL Ubuntu user, not with sudo.", file=sys.stderr)
+        return 2
+    STATE.mkdir(parents=True, exist_ok=True)
+    print("Network lab worker ready. Keep this TERMINAL open while using Experiment 01.")
+    print("If Linux asks for sudo, enter your password HERE (never in the browser).")
+    print("Press Ctrl+C in this worker terminal to stop accepting new jobs.\n")
+    try:
+        while True:
+            atomic_json(HEARTBEAT, {"timestamp": time.time(), "updated": utc_now()})
+            if REQUEST.exists():
+                # Claim the job atomically; no arbitrary shell payload is allowed.
+                claim = STATE / "running.json"
+                try:
+                    REQUEST.rename(claim)
+                    payload = read_json(claim)
+                    try:
+                        run_one(payload)
+                    except Exception as exc:
+                        print("LAB ERROR:", exc, flush=True)
+                        atomic_json(STATUS, {"state": "failed", "error": str(exc),
+                                             "updated": utc_now()})
+                    finally:
+                        claim.unlink(missing_ok=True)
+                except OSError as exc:
+                    print("Queue handling error:", exc, flush=True)
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("\nLab worker stopped.")
+    finally:
+        HEARTBEAT.unlink(missing_ok=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

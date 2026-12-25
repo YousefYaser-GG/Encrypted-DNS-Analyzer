@@ -1,0 +1,5 @@
+experiment,scenario,server,protocol,workers,connection_mode,attempts,successes,failures,success_rate_pct,median_latency_ms,mean_latency_ms,p95_latency_ms,wall_seconds,observed_qps,mean_dns_payload_bytes
+network,delay_50,adguard,do53,1,new_connection_per_query,10,10,0,100.0,52.96,52.979,53.62,0.532,18.798,47.7
+network,delay_50,adguard,doh,1,new_connection_per_query,10,10,0,100.0,213.118,213.822,217.496,2.142,4.668,47.7
+network,delay_50,adguard,doq,1,new_connection_per_query,10,10,0,100.0,616.355,595.043,622.713,5.955,1.679,47.7
+network,delay_50,adguard,dot,1,new_connection_per_query,10,10,0,100.0,251.704,252.159,255.463,2.525,3.961,47.7

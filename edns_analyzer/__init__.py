@@ -1,0 +1,3 @@
+"""Encrypted DNS Performance & Reliability Analyzer."""
+
+__version__ = "1.0.0"

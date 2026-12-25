@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="930" viewBox="0 0 1600 930">
+<defs>
+ <filter id="shadow" x="-15%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="7" stdDeviation="15" flood-color="#000" flood-opacity="0.055"/></filter>
+ <marker id="arrow" markerWidth="5" markerHeight="5" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#252525" stroke-width="2" stroke-linecap="round"/></marker>
+ <pattern id="tiny" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0 H0 V15" stroke="#ECECEC" stroke-width=".7" fill="none"/></pattern>
+</defs>
+<rect width="1600" height="930" fill="#F8F8F7"/>
+<rect x="46" y="40" width="1508" height="850" rx="30" fill="#fff" stroke="#E1E1E1" stroke-width="2"/>
+
+<rect x="80" y="74" width="196" height="34" rx="17" fill="#181818" stroke="#181818" stroke-width="1" />
+<text x="178" y="97" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">NETWORK TESTBED</text>
+<text x="81" y="154" font-family="DejaVu Sans,Arial,sans-serif" font-size="38" font-weight="730" fill="#101010" text-anchor="start">Encrypted DNS · System architecture</text>
+<text x="81" y="188" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="450" fill="#666666" text-anchor="start">One measured path, four transports, three research experiments.</text>
+<line x1="80" y1="216" x2="1520" y2="216" stroke="#E5E5E5" stroke-width="2" />
+<rect x="81" y="260" width="335" height="277" rx="20" fill="#fff" stroke="#D9D9D9" stroke-width="2" filter="url(#shadow)"/>
+<rect x="81" y="260" width="335" height="65" rx="20" fill="#181818" stroke="#181818" stroke-width="0" />
+<rect x="81" y="293" width="335" height="32" rx="0" fill="#181818" stroke="none" stroke-width="1" />
+<text x="105" y="301" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="650" fill="#CFCFCF" text-anchor="start">01</text>
+<text x="153" y="302" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="730" fill="#FFFFFF" text-anchor="start">CLIENT</text>
+<text x="105" y="459" font-family="DejaVu Sans,Arial,sans-serif" font-size="21" font-weight="700" fill="#151515" text-anchor="start">Send DNS queries</text>
+<text x="105" y="492" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="440" fill="#767676" text-anchor="start">Same questions. Same timing.</text>
+<rect x="449" y="260" width="335" height="277" rx="20" fill="#fff" stroke="#D9D9D9" stroke-width="2" filter="url(#shadow)"/>
+<rect x="449" y="260" width="335" height="65" rx="20" fill="#181818" stroke="#181818" stroke-width="0" />
+<rect x="449" y="293" width="335" height="32" rx="0" fill="#181818" stroke="none" stroke-width="1" />
+<text x="473" y="301" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="650" fill="#CFCFCF" text-anchor="start">02</text>
+<text x="521" y="302" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="730" fill="#FFFFFF" text-anchor="start">TRANSPORT</text>
+<text x="473" y="459" font-family="DejaVu Sans,Arial,sans-serif" font-size="21" font-weight="700" fill="#151515" text-anchor="start">Select protocol</text>
+<rect x="817" y="260" width="335" height="277" rx="20" fill="#fff" stroke="#D9D9D9" stroke-width="2" filter="url(#shadow)"/>
+<rect x="817" y="260" width="335" height="65" rx="20" fill="#181818" stroke="#181818" stroke-width="0" />
+<rect x="817" y="293" width="335" height="32" rx="0" fill="#181818" stroke="none" stroke-width="1" />
+<text x="841" y="301" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="650" fill="#CFCFCF" text-anchor="start">03</text>
+<text x="889" y="302" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="730" fill="#FFFFFF" text-anchor="start">NETWORK LAB</text>
+<text x="841" y="459" font-family="DejaVu Sans,Arial,sans-serif" font-size="21" font-weight="700" fill="#151515" text-anchor="start">Control the link</text>
+<text x="841" y="492" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="440" fill="#767676" text-anchor="start">Delay, loss, and isolation.</text>
+<rect x="1185" y="260" width="335" height="277" rx="20" fill="#fff" stroke="#D9D9D9" stroke-width="2" filter="url(#shadow)"/>
+<rect x="1185" y="260" width="335" height="65" rx="20" fill="#181818" stroke="#181818" stroke-width="0" />
+<rect x="1185" y="293" width="335" height="32" rx="0" fill="#181818" stroke="none" stroke-width="1" />
+<text x="1209" y="301" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="650" fill="#CFCFCF" text-anchor="start">04</text>
+<text x="1257" y="302" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="730" fill="#FFFFFF" text-anchor="start">DNS RESOLVER</text>
+<text x="1209" y="459" font-family="DejaVu Sans,Arial,sans-serif" font-size="21" font-weight="700" fill="#151515" text-anchor="start">Return answers</text>
+<text x="1209" y="492" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="440" fill="#767676" text-anchor="start">Matched response and policy.</text>
+<rect x="220" y="360" width="58" height="39" rx="7" fill="#F7F7F7" stroke="#181818" stroke-width="3" />
+<line x1="227" y1="392" x2="270" y2="392" stroke="#BDBDBD" stroke-width="2" />
+<line x1="249" y1="400" x2="249" y2="411" stroke="#181818" stroke-width="3" />
+<line x1="231" y1="412" x2="267" y2="412" stroke="#181818" stroke-width="3" stroke-linecap="round"/>
+<path d="M234 380 h28" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
+<path d="M 601 383 v-12 a16 16 0 0 1 32 0 v12" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+<rect x="594" y="382" width="46" height="37" rx="7" fill="#F7F7F7" stroke="#171717" stroke-width="3" />
+<circle cx="617" cy="399" r="4" fill="#171717"/>
+<line x1="617" y1="402" x2="617" y2="408" stroke="#171717" stroke-width="3" />
+<line x1="984" y1="385" x2="962" y2="373" stroke="#929292" stroke-width="3" />
+<circle cx="962" cy="373" r="9" fill="#fff" stroke="#191919" stroke-width="3"/>
+<line x1="984" y1="385" x2="1011" y2="363" stroke="#929292" stroke-width="3" />
+<circle cx="1011" cy="363" r="9" fill="#fff" stroke="#191919" stroke-width="3"/>
+<line x1="984" y1="385" x2="1004" y2="411" stroke="#929292" stroke-width="3" />
+<circle cx="1004" cy="411" r="9" fill="#fff" stroke="#191919" stroke-width="3"/>
+<line x1="984" y1="385" x2="958" y2="409" stroke="#929292" stroke-width="3" />
+<circle cx="958" cy="409" r="9" fill="#fff" stroke="#191919" stroke-width="3"/>
+<circle cx="984" cy="385" r="13" fill="#181818"/>
+<rect x="1320" y="355" width="64" height="20" rx="5" fill="#F7F7F7" stroke="#202020" stroke-width="2" />
+<circle cx="1332" cy="365" r="3.5" fill="#171717"/>
+<line x1="1343" y1="365" x2="1375" y2="365" stroke="#909090" stroke-width="2" />
+<rect x="1320" y="379" width="64" height="20" rx="5" fill="#F7F7F7" stroke="#202020" stroke-width="2" />
+<circle cx="1332" cy="389" r="3.5" fill="#171717"/>
+<line x1="1343" y1="389" x2="1375" y2="389" stroke="#909090" stroke-width="2" />
+<rect x="1320" y="403" width="64" height="20" rx="5" fill="#F7F7F7" stroke="#202020" stroke-width="2" />
+<circle cx="1332" cy="413" r="3.5" fill="#171717"/>
+<line x1="1343" y1="413" x2="1375" y2="413" stroke="#909090" stroke-width="2" />
+<rect x="489" y="491" width="65" height="37" rx="16" fill="#F2F2F2" stroke="#E4E4E4" stroke-width="1" />
+<text x="521.5" y="516" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="650" fill="#222" text-anchor="middle">UDP</text>
+<rect x="563" y="491" width="69" height="37" rx="16" fill="#F2F2F2" stroke="#E4E4E4" stroke-width="1" />
+<text x="597.5" y="516" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="650" fill="#222" text-anchor="middle">TLS</text>
+<rect x="641" y="491" width="70" height="37" rx="16" fill="#F2F2F2" stroke="#E4E4E4" stroke-width="1" />
+<text x="676.0" y="516" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="650" fill="#222" text-anchor="middle">HTTPS</text>
+<rect x="720" y="491" width="52" height="37" rx="16" fill="#F2F2F2" stroke="#E4E4E4" stroke-width="1" />
+<text x="746.0" y="516" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="650" fill="#222" text-anchor="middle">QUIC</text>
+<line x1="422" y1="398" x2="439" y2="398" stroke="#242424" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow)"/>
+<line x1="790" y1="398" x2="807" y2="398" stroke="#242424" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow)"/>
+<line x1="1158" y1="398" x2="1175" y2="398" stroke="#242424" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow)"/>
+<line x1="80" y1="574" x2="1520" y2="574" stroke="#E5E5E5" stroke-width="2" />
+<text x="81" y="616" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="750" fill="#626262" text-anchor="start" letter-spacing="2">EXPERIMENTS</text>
+<text x="81" y="646" font-family="DejaVu Sans,Arial,sans-serif" font-size="24" font-weight="720" fill="#151515" text-anchor="start">Three research suites, one repeatable pipeline</text>
+<rect x="81" y="672" width="454" height="129" rx="15" fill="#F7F7F7" stroke="#E3E3E3" stroke-width="2" />
+<rect x="101" y="694" width="47" height="45" rx="13" fill="#171717" stroke="none" stroke-width="1" />
+<text x="124.5" y="725" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="750" fill="#FFF" text-anchor="middle">01</text>
+<text x="165" y="708" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="700" fill="#202020" text-anchor="start">NETWORK CONDITIONS</text>
+<text x="165" y="740" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="450" fill="#777777" text-anchor="start">Latency · packet loss · completion</text>
+<line x1="166" y1="756" x2="499" y2="756" stroke="#D6D6D6" stroke-width="1.5" />
+<text x="165" y="781" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="550" fill="#777777" text-anchor="start">Observed data only</text>
+<rect x="573" y="672" width="454" height="129" rx="15" fill="#F7F7F7" stroke="#E3E3E3" stroke-width="2" />
+<rect x="593" y="694" width="47" height="45" rx="13" fill="#171717" stroke="none" stroke-width="1" />
+<text x="616.5" y="725" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="750" fill="#FFF" text-anchor="middle">02</text>
+<text x="657" y="708" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="700" fill="#202020" text-anchor="start">SERVER COMPARISON</text>
+<text x="657" y="740" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="450" fill="#777777" text-anchor="start">AdGuard Home · dnsproxy</text>
+<line x1="658" y1="756" x2="991" y2="756" stroke="#D6D6D6" stroke-width="1.5" />
+<text x="657" y="781" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="550" fill="#777777" text-anchor="start">Observed data only</text>
+<rect x="1065" y="672" width="454" height="129" rx="15" fill="#F7F7F7" stroke="#E3E3E3" stroke-width="2" />
+<rect x="1085" y="694" width="47" height="45" rx="13" fill="#171717" stroke="none" stroke-width="1" />
+<text x="1108.5" y="725" font-family="DejaVu Sans,Arial,sans-serif" font-size="16" font-weight="750" fill="#FFF" text-anchor="middle">03</text>
+<text x="1149" y="708" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="700" fill="#202020" text-anchor="start">CONCURRENT QUERIES</text>
+<text x="1149" y="740" font-family="DejaVu Sans,Arial,sans-serif" font-size="15" font-weight="450" fill="#777777" text-anchor="start">Worker load · P95 · observed QPS</text>
+<line x1="1150" y1="756" x2="1483" y2="756" stroke="#D6D6D6" stroke-width="1.5" />
+<text x="1149" y="781" font-family="DejaVu Sans,Arial,sans-serif" font-size="12" font-weight="550" fill="#777777" text-anchor="start">Observed data only</text>
+<rect x="81" y="834" width="1438" height="37" rx="12" fill="#171717" stroke="none" stroke-width="1" />
+<text x="169" y="858" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="690" fill="#FFFFFF" text-anchor="middle">DNS QUERY</text>
+<line x1="253" y1="852" x2="358" y2="852" stroke="#AFAFAF" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="478" y="858" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="690" fill="#FFFFFF" text-anchor="middle">TLS / QUIC</text>
+<line x1="558" y1="852" x2="663" y2="852" stroke="#AFAFAF" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="794" y="858" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="690" fill="#FFFFFF" text-anchor="middle">LAB MEASUREMENTS</text>
+<line x1="935" y1="852" x2="1040" y2="852" stroke="#AFAFAF" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="1227" y="858" font-family="DejaVu Sans,Arial,sans-serif" font-size="14" font-weight="690" fill="#FFFFFF" text-anchor="middle">CSV  ·  GRAPHS  ·  REPORT</text>
+</svg>

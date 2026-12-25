@@ -1,0 +1,17 @@
+experiment,scenario,server,protocol,workers,connection_mode,attempts,successes,failures,success_rate_pct,median_latency_ms,mean_latency_ms,p95_latency_ms,wall_seconds,observed_qps,mean_dns_payload_bytes
+concurrency,concurrency_1,adguard,do53,1,connectionless,30,30,0,100.0,0.77,0.847,1.745,0.027,1100.029,61.0
+concurrency,concurrency_1,adguard,doh,1,reused_connection,30,30,0,100.0,43.953,44.842,48.118,1.352,22.194,61.0
+concurrency,concurrency_1,adguard,doq,1,reused_connection,30,30,0,100.0,1.113,1.407,2.231,0.134,223.745,61.0
+concurrency,concurrency_1,adguard,dot,1,reused_connection,30,30,0,100.0,1.405,3.039,5.113,0.104,288.442,61.0
+concurrency,concurrency_10,adguard,do53,10,connectionless,30,30,0,100.0,4.989,5.961,12.617,0.027,1093.294,61.0
+concurrency,concurrency_10,adguard,doh,10,reused_connection,30,30,0,100.0,47.648,51.529,66.982,0.173,173.102,61.0
+concurrency,concurrency_10,adguard,doq,10,reused_connection,30,30,0,100.0,11.517,21.745,53.226,0.25,120.148,61.0
+concurrency,concurrency_10,adguard,dot,10,reused_connection,30,30,0,100.0,2.744,15.574,45.92,0.072,418.755,61.0
+concurrency,concurrency_20,adguard,do53,20,connectionless,30,30,0,100.0,5.171,7.159,17.488,0.032,937.647,61.0
+concurrency,concurrency_20,adguard,doh,20,reused_connection,30,30,0,100.0,64.775,61.295,78.11,0.133,225.136,61.0
+concurrency,concurrency_20,adguard,doq,20,reused_connection,30,30,0,100.0,62.157,55.566,101.014,0.333,90.194,61.0
+concurrency,concurrency_20,adguard,dot,20,reused_connection,30,30,0,100.0,41.759,28.797,45.642,0.083,363.179,61.0
+concurrency,concurrency_5,adguard,do53,5,connectionless,30,30,0,100.0,3.371,3.523,6.659,0.025,1190.571,61.0
+concurrency,concurrency_5,adguard,doh,5,reused_connection,30,30,0,100.0,48.213,49.28,59.105,0.313,95.799,61.0
+concurrency,concurrency_5,adguard,doq,5,reused_connection,30,30,0,100.0,5.798,8.53,30.335,0.2,149.955,61.0
+concurrency,concurrency_5,adguard,dot,5,reused_connection,30,30,0,100.0,2.155,9.395,46.311,0.072,416.864,61.0

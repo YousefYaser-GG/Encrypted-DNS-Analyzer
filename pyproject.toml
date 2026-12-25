@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "encrypted-dns-analyzer"
+version = "1.0.0"
+description = "Reproducible DNS transport benchmarks across latency, loss, resolver implementations and concurrency."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Encrypted DNS Analyzer Contributors"}]
+dependencies = [
+    "dnspython[doh,doq]>=2.8,<2.11",
+    "httpx[http2]>=0.28,<1",
+    "PyYAML>=6.0,<7",
+    "pandas>=2.0,<4",
+    "matplotlib>=3.7,<4",
+]
+
+[project.optional-dependencies]
+dashboard = ["streamlit>=1.40,<2", "plotly>=5.0,<7"]
+
+dev = [
+    "pytest>=8,<10",
+    "pytest-asyncio>=1.4,<2",
+    "ruff>=0.8,<1"
+]
+
+all = [
+    "streamlit>=1.40,<2",
+    "plotly>=5.0,<7",
+    "pytest>=8,<10",
+    "pytest-asyncio>=1.4,<2",
+    "ruff>=0.8,<1"
+]
+
+[project.scripts]
+edns = "edns_analyzer.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["edns_analyzer*", "gui*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100

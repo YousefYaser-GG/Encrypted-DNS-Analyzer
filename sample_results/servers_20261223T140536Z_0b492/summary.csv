@@ -1,0 +1,9 @@
+experiment,scenario,server,protocol,workers,connection_mode,attempts,successes,failures,success_rate_pct,median_latency_ms,mean_latency_ms,p95_latency_ms,wall_seconds,observed_qps,mean_dns_payload_bytes
+servers,baseline,adguard,do53,1,new_connection_per_query,10,10,0,100.0,0.545,0.753,1.447,0.008,1178.828,47.7
+servers,baseline,adguard,doh,1,new_connection_per_query,10,10,0,100.0,48.308,45.333,52.297,0.456,21.912,47.7
+servers,baseline,adguard,doq,1,new_connection_per_query,10,10,0,100.0,109.055,106.134,112.963,1.065,9.393,47.7
+servers,baseline,adguard,dot,1,new_connection_per_query,10,10,0,100.0,47.524,47.126,48.054,0.474,21.082,47.7
+servers,baseline,dnsproxy,do53,1,new_connection_per_query,10,10,0,100.0,0.917,1.308,3.822,0.014,697.983,47.7
+servers,baseline,dnsproxy,doh,1,new_connection_per_query,10,10,0,100.0,51.736,51.122,53.381,0.514,19.444,47.7
+servers,baseline,dnsproxy,doq,1,new_connection_per_query,10,10,0,100.0,106.126,106.105,120.058,1.065,9.388,47.7
+servers,baseline,dnsproxy,dot,1,new_connection_per_query,10,10,0,100.0,48.128,47.887,52.889,0.481,20.775,47.7

@@ -1,0 +1,20 @@
+# Use this after starting the local UDP fixture on port 15353 AND setting AdGuard
+# to forward the lab.test workload to that upstream.
+servers:
+  adguard:
+    enabled: true
+    address: 127.0.0.1
+    tls_hostname: localhost
+    certificate: certs/server.crt
+    udp_port: 1053
+    dot_port: 8853
+    doh_port: 8443
+    doq_port: 8853
+query_names: [alpha.lab.test, beta.lab.test, gamma.lab.test]
+query_type: A
+expected_ipv4: 198.51.100.42
+timeout_seconds: 5
+repetitions: 20
+concurrency_levels: [1, 5, 10, 20]
+shuffle_seed: 2026
+connection_mode: fresh

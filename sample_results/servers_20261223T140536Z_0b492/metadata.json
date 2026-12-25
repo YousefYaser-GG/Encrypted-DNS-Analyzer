@@ -1,0 +1,49 @@
+{
+  "project": "Encrypted DNS Performance & Reliability Analyzer",
+  "suite_id": "",
+  "run_id": "servers_20261223T140536Z_0b492",
+  "kind": "servers",
+  "scenario": "baseline",
+  "network_impairment": null,
+  "source_configuration": "config/controlled.yaml",
+  "query_names": [
+    "alpha.lab.test",
+    "beta.lab.test",
+    "gamma.lab.test"
+  ],
+  "query_type": "A",
+  "expected_ipv4": "198.51.100.42",
+  "timeout_seconds": 5.0,
+  "attempts_per_protocol_per_level": 10,
+  "concurrency_levels": [
+    1
+  ],
+  "protocols": [
+    "do53",
+    "dot",
+    "doh",
+    "doq"
+  ],
+  "servers": [
+    "adguard",
+    "dnsproxy"
+  ],
+  "connection_policy": "fresh client transport connection for every query",
+  "tls_validation": "on; supplied local certificate used as trust anchor",
+  "data_kind": "MEASURED (never synthetic)",
+  "methodological_limits": [
+    "Client-included handshake time; not a persistent connection benchmark",
+    "Observed QPS includes client computation and cannot establish absolute server capacity",
+    "DNS payload bytes do not measure link-layer or encrypted wire overhead",
+    "Cache and upstream must be held constant for causal interpretation",
+    "WSL scheduling and local relay may affect latency distributions"
+  ],
+  "environment": {
+    "python": "3.14.4",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "dnspython": "2.9.2",
+    "uname": "Linux REDACTED 6.18.33.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026 x86_64 GNU/Linux",
+    "netem_client": "",
+    "netem_host": "qdisc noqueue 0: root refcnt 2"
+  }
+}
