@@ -12,6 +12,7 @@ import uuid
 
 import pandas as pd
 
+from . import doh_tcp
 from .cache_observer import workload, TTL
 from .config import load_config
 from .metrics import summarize
@@ -151,6 +152,7 @@ def differences(stats):
 def run(settings, servers, count, cache, policy, *, network=None, output=OUTPUT):
     if count not in COUNTS or policy not in POLICIES or cache not in CACHES:
         raise ValueError("Unsupported cache job")
+    tcp = doh_tcp.policy()
     scenario, kind = ("baseline", "servers") if network is None else (network.name, "network")
     suite = "servers_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_") + uuid.uuid4().hex[:8]
     verification = None
@@ -180,10 +182,12 @@ def run(settings, servers, count, cache, policy, *, network=None, output=OUTPUT)
     data = pd.DataFrame(rows)
     raw = data.loc[data.cache_request != "prime"]
     stats = aggregates(raw)
+    stats.loc[stats["protocol"] == "doh", "doh_tcp_policy"] = tcp
     if not stats.verified.any() and not raw.success.any():
         print("WARNING: no successful answers. Restart the updated fixture and check lab.test.")
     info = dict(kind=kind, scenario=scenario, suite_id=suite, count=count, workers=1,
                 cache_mode=cache, connection_mode=policy, servers=servers,
+                doh_tcp_policy=tcp,
                 fixture_ttl_seconds=TTL, network_verification=verification,
                 network_impairment=network.to_metadata() if network else None,
                 job_id=os.environ.get("EDNS_JOB_ID", "") if network else "",

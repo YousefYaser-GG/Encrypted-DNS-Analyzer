@@ -175,10 +175,13 @@ def normalize_job(payload: dict) -> dict:
 
 def network_environment(job: dict) -> dict[str, str]:
     """Pass only normalized selections. Explicitly reset inherited plan settings."""
+    from .doh_tcp import policy
+
     job = normalize_job(job)
     env = {key: val for key, val in os.environ.items() if not key.startswith("EDNS_")}
     mode = job.get("mode", "full")
     env.update({
+        "EDNS_DOH_TCP": policy(),
         "EDNS_CACHE_MODE": job.get("cache_mode", "existing"),
         "EDNS_CONNECTION_MODE": job.get("connection_mode", "fresh"),
         "EDNS_LAB_CONFIG": "config/lab-controlled.yaml",

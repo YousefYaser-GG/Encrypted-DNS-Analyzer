@@ -83,10 +83,11 @@ run_ns() {
   if [[ "$1" == network && "${EDNS_CACHE_MODE:-existing}" != existing ]]; then
     module=edns_analyzer.cache_lab
   fi
-  # Supply these four values after sudo and runuser have reset the environment.
+  # Forward the lab settings after sudo and runuser reset the environment.
   sudo ip netns exec edns-client runuser -u "$USER_NAME" -- \
     env "EDNS_SUITE_ID=${SUITE_ID:-}" "EDNS_NETWORK_MODE=${EDNS_MODE:-full}" \
         "EDNS_HOST_QDISC=${HOST_QDISC:-}" "EDNS_JOB_ID=${EDNS_JOB_ID:-}" \
+        "EDNS_DOH_TCP=${EDNS_DOH_TCP:-default}" \
         "$PY" -m "$module" "$@"
 }
 

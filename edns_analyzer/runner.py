@@ -23,6 +23,7 @@ import dns.quic
 
 from aioquic.quic.configuration import QuicConfiguration
 from contextlib import contextmanager
+from . import doh_tcp
 from .config import Settings
 from .netem_check import verify_path
 from .metrics import summarize
@@ -113,7 +114,15 @@ def _open_connection(endpoint, protocol, timeout):
 def _once(args: tuple) -> QueryResult:
     return perform_query(*args[:3], **args[3])
 
-def _run_reused_jobs(jobs):
+def _fresh_row(job, tcp):
+    if job[1] == "doh" and tcp != "default":
+        return doh_tcp.fresh(job, perform_query, tcp)
+    return _once(job).to_dict()
+
+
+def _run_reused_jobs(jobs, tcp="default"):
+    if jobs[0][1] == "doh" and tcp != "default":
+        return doh_tcp.reused(jobs, perform_query, tcp)
 
     endpoint, protocol, _, kwargs = jobs[0]
 
@@ -149,8 +158,10 @@ def batch(
     protocols: list[str],
     count: int,
     workers: int,
+    doh_tcp_mode: str | None = None,
 ) -> list[dict]:
     """Run exactly count queries PER server and transport, randomized but reproducible."""
+    tcp = doh_tcp.policy(doh_tcp_mode) if "doh" in protocols else "default"
     rng = random.Random(settings.shuffle_seed)
     jobs = []
     for label, protocol in itertools.product(servers, protocols):
@@ -175,12 +186,12 @@ def batch(
         if settings.connection_mode == "fresh":
 
             futures = [
-                pool.submit(_once, job)
+                pool.submit(_fresh_row, job, tcp)
                 for job in jobs
             ]
 
             for f in as_completed(futures):
-                results.append(f.result().to_dict())
+                results.append(f.result())
 
         else:
 
@@ -203,7 +214,7 @@ def batch(
 
                 for chunk in chunks:
                     futures.append(
-                        pool.submit(_run_reused_jobs, chunk)
+                        pool.submit(_run_reused_jobs, chunk, tcp)
                     )
 
             for f in as_completed(futures):
@@ -214,6 +225,8 @@ def batch(
     # run has one shared wall interval; QPS per protocol cannot be inferred from it.
     # Do not pretend each protocol achieved successes / this common denominator.
     for r in results:
+        if r["protocol"] == "doh":
+            r["doh_tcp_policy"] = tcp
         r["scenario_elapsed_seconds"] = round(wall, 6)
     return sorted(results, key=lambda r: (r["server"], r["protocol"], r["iteration"]))
 
@@ -338,6 +351,7 @@ def run_suite(
             raise ValueError("Network scenarios require the dedicated lab relay at 10.77.0.1")
         verified = verify_path(network_impairment)
 
+    tcp = doh_tcp.policy() if "doh" in selected else None
     root = Path(output_root) / f"{kind}_{_run_id()}"
 
     root.mkdir(parents=True, exist_ok=False)
@@ -379,6 +393,8 @@ def run_suite(
     df = pd.DataFrame(results)
     df.to_csv(root / "raw.csv.tmp", index=False)
     summary = summarize(df)
+    if tcp is not None:
+        summary.loc[summary["protocol"] == "doh", "doh_tcp_policy"] = tcp
     summary.to_csv(root / "summary.csv", index=False)
     metadata = {
         "project": "Encrypted DNS Performance & Reliability Analyzer",
@@ -414,6 +430,7 @@ def run_suite(
             "Cache and upstream must be held constant for causal interpretation",
             "WSL scheduling and local relay may affect latency distributions",
         ],
+        "doh_tcp_policy": tcp,
         "environment": _env_metadata(),
     }
     if verified is not None:
