@@ -6,10 +6,10 @@ servers:
     tls_hostname: localhost
     doh_bootstrap: 10.77.0.1
     certificate: certs/server.crt
-    udp_port: 1053
-    dot_port: 8853
-    doh_port: 8443
-    doq_port: 8853
+    udp_port: 11053
+    dot_port: 18853
+    doh_port: 18443
+    doq_port: 18853
 query_names: [alpha.lab.test, beta.lab.test, gamma.lab.test]
 query_type: A
 expected_ipv4: 198.51.100.42

@@ -10,7 +10,6 @@ import os
 import json
 import platform
 import random
-import shutil
 import subprocess
 import uuid
 
@@ -25,9 +24,10 @@ import dns.quic
 from aioquic.quic.configuration import QuicConfiguration
 from contextlib import contextmanager
 from .config import Settings
+from .netem_check import verify_path
 from .metrics import summarize
 from .transport import SUPPORTED, QueryResult, perform_query
-
+from .network_scenarios import PRESETS, create_custom
 
 def _run_id() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid.uuid4().hex[:5]
@@ -244,21 +244,63 @@ def run_suite(
     scenario: str = "baseline",
     protocols: list[str] | None = None,
     output_root: str | Path = "results",
+    added_rtt_ms: float | None = None,
+    loss_pct: float | None = None,
 ) -> Path:
+
     if kind not in {"network", "servers", "concurrency"}:
         raise ValueError("kind must be network, servers, or concurrency")
     # Research integrity: never allow a delay/loss scenario label unless the
     # dedicated client network interface actually has a NetEm qdisc applied.
-    if kind == "network" and scenario not in {"baseline", "normal"}:
-        check = subprocess.run(
-            ["tc", "qdisc", "show", "dev", "edns-ns"],
-            capture_output=True, text=True, check=False
-        ) if shutil.which("tc") else None
-        if not check or check.returncode != 0 or "netem" not in check.stdout:
-            raise ValueError(
-                "Refusing to label unshaped traffic as a network experiment. "
-                "Run scripts/run_network_suite.sh or apply and verify NetEm on edns-ns."
+
+    network_impairment = None
+
+    if kind == "network":
+
+        if scenario == "custom":
+
+            if type(added_rtt_ms) not in (int, float):
+                raise ValueError("Custom scenario requires numeric RTT")
+
+            if type(loss_pct) not in (int, float):
+                raise ValueError("Custom scenario requires numeric loss")
+
+            selected_scenario = create_custom(
+                added_rtt_ms,
+                loss_pct,
             )
+
+            network_impairment = selected_scenario.to_metadata()
+
+        elif scenario in PRESETS:
+
+            selected_scenario = PRESETS[scenario]
+
+            if (
+                added_rtt_ms is not None
+                and added_rtt_ms != selected_scenario.added_rtt_ms
+            ):
+                raise ValueError("RTT does not match selected preset")
+
+            if (
+                loss_pct is not None
+                and loss_pct != selected_scenario.loss_pct
+            ):
+                raise ValueError("Loss does not match selected preset")
+
+            network_impairment = selected_scenario.to_metadata()
+
+        elif scenario == "baseline":
+
+            if added_rtt_ms is not None or loss_pct is not None:
+                raise ValueError("Use custom mode for explicit RTT and loss")
+
+        else:
+            raise ValueError(f"Unknown network scenario: {scenario}")
+
+    elif added_rtt_ms is not None or loss_pct is not None:
+        raise ValueError("Network settings require a network experiment")
+
     selected = protocols or list(SUPPORTED)
     invalid = set(selected).difference(SUPPORTED)
     if invalid:
@@ -288,6 +330,13 @@ def run_suite(
             f"Need at least {max(levels)} queries "
             f"per protocol per level, got {n}."
         )
+
+    verified = None
+    if network_impairment is not None:
+        endpoint = settings.endpoint(server)
+        if endpoint.address != "10.77.0.1" or endpoint.doh_bootstrap not in (None, "10.77.0.1"):
+            raise ValueError("Network scenarios require the dedicated lab relay at 10.77.0.1")
+        verified = verify_path(network_impairment)
 
     root = Path(output_root) / f"{kind}_{_run_id()}"
 
@@ -328,7 +377,7 @@ def run_suite(
                 passed = sum(bool(r["success"]) for r in batch_rows)
                 print(f"  {kind:11s} {label:9s} {transport:4s} workers={w:<3d} {passed}/{n} successful")
     df = pd.DataFrame(results)
-    df.to_csv(root / "raw.csv", index=False)
+    df.to_csv(root / "raw.csv.tmp", index=False)
     summary = summarize(df)
     summary.to_csv(root / "summary.csv", index=False)
     metadata = {
@@ -337,14 +386,7 @@ def run_suite(
         "run_id": root.name,
         "kind": kind,
         "scenario": scenario,
-        "network_impairment": {
-            "normal": {"added_rtt_ms": 0, "configured_per_direction_loss_pct": 0},
-            "delay_50": {"added_rtt_ms": 50, "configured_per_direction_loss_pct": 0},
-            "delay_100": {"added_rtt_ms": 100, "configured_per_direction_loss_pct": 0},
-            "loss_1": {"added_rtt_ms": 0, "configured_per_direction_loss_pct": 1},
-            "loss_3": {"added_rtt_ms": 0, "configured_per_direction_loss_pct": 3},
-            "combined_100ms_3pct": {"added_rtt_ms": 100, "configured_per_direction_loss_pct": 3},
-        }.get(scenario),
+        "network_impairment": network_impairment,
         "source_configuration": str(settings.source),
         "query_names": list(settings.query_names),
         "query_type": settings.query_type,
@@ -374,5 +416,14 @@ def run_suite(
         ],
         "environment": _env_metadata(),
     }
+    if verified is not None:
+        metadata["network_mode"] = os.environ.get("EDNS_NETWORK_MODE", "")
+        metadata["network_job_id"] = os.environ.get("EDNS_JOB_ID", "")
+        metadata["network_verification"] = {
+            side: verified[side] for side in ("host", "client")
+        }
+        for field in ("netem_host", "netem_client"):
+            metadata["environment"][field] = verified[field]
     (root / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    (root / "raw.csv.tmp").replace(root / "raw.csv")
     return root

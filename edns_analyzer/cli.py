@@ -31,6 +31,9 @@ def parser() -> argparse.ArgumentParser:
             q.add_argument("--count", type=int, help="Queries per server and protocol (per level)")
             q.add_argument("--workers", type=int, default=1)
             q.add_argument("--scenario", default="baseline")
+            if command == "network":
+                q.add_argument("--added-rtt-ms", type=float, default=None)
+                q.add_argument("--loss-pct", type=float, default=None)
             q.add_argument("--output", default="results")
     rep = sub.add_parser("report", help="Create charts and offline HTML for a saved run")
     rep.add_argument("run_dir")
@@ -66,9 +69,16 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return 0 if all_passed else 2
         out = run_suite(
-            settings, args.command,
-            server=args.server, count=args.count, workers=args.workers,
-            scenario=args.scenario, protocols=args.protocols, output_root=args.output
+            settings,
+            args.command,
+            server=args.server,
+            count=args.count,
+            workers=args.workers,
+            scenario=args.scenario,
+            protocols=args.protocols,
+            output_root=args.output,
+            added_rtt_ms=getattr(args, "added_rtt_ms", None),
+            loss_pct=getattr(args, "loss_pct", None),
         )
         print(f"\nRaw measurements: {out/'raw.csv'}")
         print(f"Summary: {out/'summary.csv'}")

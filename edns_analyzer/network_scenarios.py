@@ -66,3 +66,35 @@ def create_custom(
         added_rtt_ms=added_rtt_ms,
         loss_pct=loss_pct,
     )
+
+
+
+def resolve_scenarios(
+    mode: str = "full",
+    scenario: str | None = None,
+    added_rtt_ms: float | None = None,
+    loss_pct: float | None = None,
+) -> tuple[NetworkScenario, ...]:
+    """Resolve an experiment mode into validated network scenarios."""
+
+    if mode == "full":
+        return tuple(PRESETS.values())
+
+    if mode == "preset":
+        if not isinstance(scenario, str):
+            raise ValueError("A preset scenario is required")
+
+        return (get_preset(scenario),)
+
+    if mode == "custom":
+        if type(added_rtt_ms) not in (int, float):
+            raise ValueError("RTT must be numeric")
+
+        if type(loss_pct) not in (int, float):
+            raise ValueError("Packet loss must be numeric")
+
+        return (
+            create_custom(added_rtt_ms, loss_pct),
+        )
+
+    raise ValueError(f"Unknown network mode: {mode}")

@@ -1,6 +1,6 @@
 """Loopback-to-veth relay for a completely separate Linux network namespace.
 
-The user's existing AdGuard remains bound to 127.0.0.1 and untouched.
+Reach AdGuard via loopback even if it listens on every host interface.
 This relay only listens on the lab veth IP, never 0.0.0.0.
 A distinct persistent upstream UDP socket is allocated per source endpoint;
 this is required for QUIC connection identifiers and source-port continuity.
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import time
 
@@ -107,44 +108,78 @@ async def relay_tcp(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, 
     await asyncio.gather(writer.wait_closed(), upstream_writer.wait_closed(), return_exceptions=True)
 
 
-async def serve(listen: str, upstream: str, ports: list[int]):
+# Separate the veth listener from the real local resolver. DoT and DoQ
+# share a port number but use different transports. TLS passes through unchanged.
+LAB_UDP = {11053: 1053, 18853: 8853}
+LAB_TCP = {18443: 8443, 18853: 8853}
+
+
+@asynccontextmanager
+async def open_relay(listen: str, upstream: str, udp: dict[int, int], tcp: dict[int, int]):
+    """Bind the entire profile or release all partially opened listeners."""
     loop = asyncio.get_running_loop()
     udp_servers = []
     tcp_servers = []
     protocols: list[LabUDP] = []
-    for port in ports:
-        protocol = LabUDP(upstream, port)
-        transport, _ = await loop.create_datagram_endpoint(
-            lambda p=protocol: p, local_addr=(listen, port)
-        )
-        udp_servers.append(transport)
-        protocols.append(protocol)
-        server = await asyncio.start_server(
-            lambda r, w, p=port: relay_tcp(r, w, p, upstream), listen, port
-        )
-        tcp_servers.append(server)
-    print(f"DNS lab relay {listen} -> {upstream}, TCP/UDP ports {ports}", flush=True)
     try:
+        for local, target in udp.items():
+            protocol = LabUDP(upstream, target)
+            try:
+                transport, _ = await loop.create_datagram_endpoint(
+                    lambda p=protocol: p, local_addr=(listen, local)
+                )
+            except OSError as exc:
+                raise OSError(f"Cannot bind UDP {listen}:{local}: {exc}") from exc
+            udp_servers.append(transport)
+            protocols.append(protocol)
+        for local, target in tcp.items():
+            try:
+                server = await asyncio.start_server(
+                    lambda r, w, p=target: relay_tcp(r, w, p, upstream), listen, local
+                )
+            except OSError as exc:
+                raise OSError(f"Cannot bind TCP {listen}:{local}: {exc}") from exc
+            tcp_servers.append(server)
+        yield protocols, tcp_servers
+    finally:
+        for server in tcp_servers:
+            server.close()
+        for transport in udp_servers:
+            transport.close()
+        pending = [task for p in protocols for task in list(p.pending.values())]
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        for protocol in protocols:
+            for session in protocol.sessions.values():
+                session.transport.close()
+        for server in tcp_servers:
+            await server.wait_closed()
+
+
+async def serve(listen: str, upstream: str, ports: list[int] | None = None):
+    # Preserve the former same-port behavior for explicit --ports callers.
+    udp = LAB_UDP if ports is None else {p: p for p in ports}
+    tcp = LAB_TCP if ports is None else {p: p for p in ports}
+    async with open_relay(listen, upstream, udp, tcp) as (protocols, _):
+        print(f"DNS lab relay {listen} -> {upstream}, UDP {udp}, TCP {tcp}", flush=True)
         while True:
             await asyncio.sleep(10)
             for protocol in protocols:
                 protocol.sweep()
-    finally:
-        for transport in udp_servers:
-            transport.close()
-        for server in tcp_servers:
-            server.close()
-            await server.wait_closed()
 
 
 def main():
     ap = argparse.ArgumentParser(description="Isolated veth-to-loopback DNS relay")
     ap.add_argument("--listen", default="10.77.0.1")
     ap.add_argument("--upstream", default="127.0.0.1")
-    ap.add_argument("--ports", type=int, nargs="+", default=[1053, 8443, 8853])
+    ap.add_argument("--ports", type=int, nargs="+", help="Override lab mapping with same-port forwarding")
     args = ap.parse_args()
     try:
         asyncio.run(serve(args.listen, args.upstream, args.ports))
+    except OSError as exc:
+        ap.exit(1, f"DNS relay error: {exc}\n")
     except KeyboardInterrupt:
         pass
 

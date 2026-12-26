@@ -1,6 +1,6 @@
 
 import pytest
-
+from edns_analyzer.network_scenarios import resolve_scenarios
 from edns_analyzer.network_scenarios import (
     PRESETS,
     get_preset,
@@ -76,3 +76,63 @@ def test_metadata():
         "added_rtt_ms": 75,
         "configured_per_direction_loss_pct": 2.5,
     }
+
+
+def test_resolve_full_mode():
+    scenarios = resolve_scenarios("full")
+
+    assert isinstance(scenarios, tuple)
+    assert len(scenarios) == 6
+    assert scenarios == tuple(PRESETS.values())
+
+
+@pytest.mark.parametrize("name", list(PRESETS))
+def test_resolve_preset_mode(name):
+    scenarios = resolve_scenarios(
+        "preset",
+        scenario=name,
+    )
+
+    assert len(scenarios) == 1
+    assert scenarios[0] == PRESETS[name]
+
+
+@pytest.mark.parametrize(
+    "rtt,loss",
+    [
+        (0, 0),
+        (75, 2.5),
+        (300, 10),
+    ],
+)
+def test_resolve_custom_mode(rtt, loss):
+    scenarios = resolve_scenarios(
+        "custom",
+        added_rtt_ms=rtt,
+        loss_pct=loss,
+    )
+
+    assert len(scenarios) == 1
+    assert scenarios[0].name == "custom"
+    assert scenarios[0].added_rtt_ms == rtt
+    assert scenarios[0].loss_pct == loss
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"mode": "unknown"},
+        {"mode": "preset"},
+        {"mode": "preset", "scenario": "unknown"},
+        {"mode": "custom"},
+        {"mode": "custom", "added_rtt_ms": -1, "loss_pct": 2},
+        {"mode": "custom", "added_rtt_ms": 301, "loss_pct": 2},
+        {"mode": "custom", "added_rtt_ms": 75, "loss_pct": 11},
+        {"mode": "custom", "added_rtt_ms": "75", "loss_pct": 2},
+        {"mode": "custom", "added_rtt_ms": True, "loss_pct": 2},
+        {"mode": "custom", "added_rtt_ms": float("nan"), "loss_pct": 2},
+    ],
+)
+def test_resolve_invalid_requests(kwargs):
+    with pytest.raises(ValueError):
+        resolve_scenarios(**kwargs)

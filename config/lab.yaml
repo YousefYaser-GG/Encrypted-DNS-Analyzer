@@ -1,6 +1,6 @@
 # Client view INSIDE the 'edns-client' network namespace.
 # Connections are routed through a small TCP/UDP relay on 10.77.0.1, which
-# forwards to the user's EXISTING AdGuard Home bound to 127.0.0.1.
+# forwards to the user's EXISTING AdGuard Home via 127.0.0.1.
 servers:
   adguard:
     enabled: true
@@ -8,10 +8,10 @@ servers:
     tls_hostname: localhost
     doh_bootstrap: 10.77.0.1
     certificate: certs/server.crt
-    udp_port: 1053
-    dot_port: 8853
-    doh_port: 8443
-    doq_port: 8853
+    udp_port: 11053
+    dot_port: 18853
+    doh_port: 18443
+    doq_port: 18853
 query_names: [example.com, example.org]
 query_type: A
 timeout_seconds: 6

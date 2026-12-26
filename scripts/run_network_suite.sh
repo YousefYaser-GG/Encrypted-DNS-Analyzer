@@ -8,12 +8,52 @@ PY="$ROOT/.venv/bin/python"
 [[ -x "$PY" ]] || { echo 'ERROR: missing .venv/bin/python'; exit 2; }
 CONFIG=${EDNS_LAB_CONFIG:-config/lab-controlled.yaml}
 COUNT=${EDNS_COUNT:-10}
+MODE=${EDNS_MODE:-full}
+SCENARIO=${EDNS_SCENARIO:-}
+RTT=${EDNS_RTT_MS:-}
+LOSS=${EDNS_LOSS_PCT:-}
 [[ "$CONFIG" == 'config/lab-controlled.yaml' || "$CONFIG" == 'config/lab.yaml' ]] || {
   echo 'ERROR: only approved local lab configs may be used' >&2; exit 2;
 }
 [[ "$COUNT" =~ ^[0-9]+$ ]] && (( COUNT >= 1 && COUNT <= 100 )) || {
   echo 'ERROR: EDNS_COUNT must be between 1 and 100' >&2; exit 2;
 }
+
+PLAN_ARGS=(--mode "$MODE")
+
+case "$MODE" in
+  full)
+    ;;
+  preset)
+    PLAN_ARGS+=(--scenario "$SCENARIO")
+    ;;
+  custom)
+    PLAN_ARGS+=(--rtt "$RTT" --loss "$LOSS")
+    ;;
+  *)
+    echo 'ERROR: invalid network mode' >&2
+    exit 2
+    ;;
+esac
+
+if ! PLAN=$("$PY" -m edns_analyzer.network_plan "${PLAN_ARGS[@]}"); then
+  echo 'ERROR: network execution plan rejected' >&2
+  exit 2
+fi
+
+if [[ -z "$PLAN" ]]; then
+  echo 'ERROR: empty network execution plan' >&2
+  exit 2
+fi
+
+echo "Network mode: $MODE"
+echo 'Validated execution plan:'
+printf '%s\n' "$PLAN"
+
+if [[ "${EDNS_PLAN_ONLY:-0}" == "1" ]]; then
+  exit 0
+fi
+
 USER_NAME=${SUDO_USER:-${USER}}
 RELAY_PID=''
 cleanup() {
@@ -25,26 +65,30 @@ cleanup() {
 trap cleanup EXIT
 
 run_ns() {
+  # Supply these four values after sudo and runuser have reset the environment.
   sudo ip netns exec edns-client runuser -u "$USER_NAME" -- \
-    "$PY" -m edns_analyzer.cli "$@"
+    env "EDNS_SUITE_ID=${SUITE_ID:-}" "EDNS_NETWORK_MODE=${EDNS_MODE:-full}" \
+        "EDNS_HOST_QDISC=${HOST_QDISC:-}" "EDNS_JOB_ID=${EDNS_JOB_ID:-}" \
+        "$PY" -m edns_analyzer.cli "$@"
 }
 
 check_dns() {
   local addr="$1"
   local where="$2"
+  local port="$3"
   local result
   if [[ "$where" == 'namespace' ]]; then
-    result=$(sudo ip netns exec edns-client dig +time=4 +tries=1 +short @"$addr" -p 1053 alpha.lab.test A 2>&1) || true
+    result=$(sudo ip netns exec edns-client dig +time=4 +tries=1 +short @"$addr" -p "$port" alpha.lab.test A 2>&1) || true
   else
-    result=$(dig +time=4 +tries=1 +short @"$addr" -p 1053 alpha.lab.test A 2>&1) || true
+    result=$(dig +time=4 +tries=1 +short @"$addr" -p "$port" alpha.lab.test A 2>&1) || true
   fi
-  echo "DNS preflight [$where -> $addr:1053]: ${result:-NO RESPONSE}"
+  echo "DNS preflight [$where -> $addr:$port]: ${result:-NO RESPONSE}"
   [[ "$result" == *'198.51.100.42'* ]]
 }
 
 if [[ "$CONFIG" == 'config/lab-controlled.yaml' ]]; then
   echo 'Preflight A / local deterministic DNS source:'
-  check_dns 127.0.0.1 host || {
+  check_dns 127.0.0.1 host 1053 || {
     echo 'ERROR: Host AdGuard does not answer alpha.lab.test. Keep fixture running on 15353 and configure AdGuard lab.test upstream.' >&2
     exit 3
   }
@@ -58,12 +102,12 @@ sleep 1
 kill -0 "$RELAY_PID" 2>/dev/null || { echo 'ERROR: relay process died; inspect its startup log' >&2; exit 4; }
 if [[ "$CONFIG" == 'config/lab-controlled.yaml' ]]; then
   echo 'Preflight B / direct host -> lab relay:'
-  check_dns 10.77.0.1 host || {
+  check_dns 10.77.0.1 host 11053 || {
     echo 'ERROR: UDP relay cannot reach local AdGuard from host. Check relay startup and WSL firewall; no scenario measured.' >&2
     exit 5
   }
   echo 'Preflight C / client namespace -> lab relay:'
-  check_dns 10.77.0.1 namespace || {
+  check_dns 10.77.0.1 namespace 11053 || {
     echo 'ERROR: namespace packets cannot reach DNS relay. Check veth route/WSL kernel. No scenario measured.' >&2
     echo 'Diagnostics: bash scripts/lab.sh status; sudo ip netns exec edns-client ip route' >&2
     exit 6
@@ -78,18 +122,22 @@ if ! run_ns smoke --config "$CONFIG"; then
 fi
 
 SUITE_ID="network_$(date -u +%Y%m%dT%H%M%SZ)_$$"
-export EDNS_SUITE_ID="$SUITE_ID"
 echo "Measured suite: $SUITE_ID"
-for record in 'normal 0 0' 'delay_50 50 0' 'delay_100 100 0' 'loss_1 0 1' 'loss_3 0 3' 'combined_100ms_3pct 100 3'; do
-  read -r name rtt loss <<< "$record"
-  if [[ "$rtt" == '0' && "$loss" == '0' ]]; then
+# Keep stdin available to terminal prompts. Children must not read the rest of the plan.
+while IFS=' ' read -r name rtt loss <&3; do
+  if [[ "$rtt" =~ ^-?0([.]0+)?$ && "$loss" =~ ^-?0([.]0+)?$ ]]; then
     bash scripts/lab.sh off
   else
     bash scripts/lab.sh shape "$rtt" "$loss"
   fi
   printf '\n========== %s (added RTT=%sms, loss=%s%% each direction) ==========\n' "$name" "$rtt" "$loss"
-  # Avoid writing a run directory with an unmeasured impairment.
-  run_ns network --config "$CONFIG" --scenario "$name" --count "$COUNT" --workers 1 --output results
+  # The client namespace cannot see the host veth. Read this side on the host.
+  HOST_QDISC=$(LC_ALL=C tc qdisc show dev edns-host) || {
+    echo 'ERROR: unable to inspect edns-host' >&2
+    exit 8
+  }
+  run_ns network --config "$CONFIG" --scenario "$name" \
+    --added-rtt-ms "$rtt" --loss-pct "$loss" --count "$COUNT" --workers 1 --output results
   bash scripts/lab.sh off
- done
- echo 'Real network scenarios completed. Explore saved results from the GUI.'
+done 3<<< "$PLAN"
+echo 'Real network scenarios completed. Explore saved results from the GUI.'

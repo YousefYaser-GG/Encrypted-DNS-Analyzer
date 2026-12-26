@@ -18,9 +18,7 @@ from ..experiment_metrics import summarize_groups as _summarize
 from ..navigation import open_live_lab
 from ..replay import render_replay
 from ..theme import hero
-from edns_analyzer.lab_worker import (
-    ALLOWED_COUNTS, HEARTBEAT, LOG, STATUS, enqueue_network, read_json,
-)
+from ..network_lab import network_controls as _network_controls, network_results
 
 LABELS = {
     "network": "01 · Network conditions",
@@ -75,43 +73,7 @@ def _run_and_refresh(command: list[str], label: str, timeout: int = 600) -> None
         st.error(f"{label} failed (exit {code}). Read the error output above.")
 
 
-def _network_controls() -> None:
-    st.markdown("### Run Experiment 01 · isolated Linux network")
-    st.caption("A real NetEm experiment needs elevated network permissions. "
-               "Streamlit itself must NOT be run as root. A separate local Ubuntu worker "
-               "runs the fixed lab script after you approve sudo in its terminal.")
-    count = st.select_slider("DNS queries per protocol per scenario", options=ALLOWED_COUNTS,
-                             value=10, key="network_count")
-    st.code("cd ~/Encrypted-DNS-Analyzer\n"
-            "source .venv/bin/activate\n"
-            "python -m edns_analyzer.lab_worker", language="bash")
-    heartbeat = read_json(HEARTBEAT)
-    online = bool(heartbeat) and time.time() - float(heartbeat.get("timestamp", 0)) < 8
-    status = read_json(STATUS)
-    busy = status.get("state") in {"queued", "running"}
-    if busy:
-        st.info(f"Network job {status.get('id', '?')} · **{status['state'].upper()}**. "
-                "Follow its sudo prompts in the Ubuntu worker terminal. Refresh here for updates.")
-    elif online:
-        st.success("Network lab worker online · ready to accept a new run")
-    else:
-        st.warning("Network lab worker offline. Start it using the one command above and keep its terminal open.")
-    if st.button("▶ Run Network Conditions · 6 measured scenarios", type="primary",
-                 use_container_width=True, key="run_network", disabled=(not online or busy)):
-        try:
-            token = enqueue_network(count)
-            st.success(f"Network experiment queued: {token}. Monitor the worker terminal.")
-        except (RuntimeError, ValueError) as exc:
-            st.error(str(exc))
-    if LOG.is_file():
-        with st.expander("Network worker log (real output)", expanded=busy):
-            st.code(LOG.read_text(encoding="utf-8", errors="replace")[-13000:], language="text")
-    if status.get("state") in {"complete", "failed"}:
-        (st.success if status["state"] == "complete" else st.error)(
-            f"Most recent network job: {status['state']} · exit={status.get('exit_code', '?')}")
-    st.button("↻ Refresh job status / new results", key="refresh_network", use_container_width=True)
-    st.caption("If the relay fails preflight, **no benchmark will be claimed as completed**. "
-               "The worker log explains whether host DNS, namespace connectivity or TLS failed.")
+
 
 
 def _server_controls() -> None:
@@ -181,23 +143,10 @@ def _visualize(kind: str, all_measurements: pd.DataFrame) -> None:
         return
     st.divider()
     if kind == "network":
-        # The script stores one raw.csv per impairment scenario. A suite id
-        # ties six real scenarios to one experiment without mixing other runs.
-        suite_ids = (section["suite_id"].fillna("").astype(str).unique().tolist()
-                     if "suite_id" in section.columns else [])
-        suite_ids = sorted((s for s in suite_ids if s), reverse=True)
-        if suite_ids:
-            picked_suite = st.selectbox("Choose recorded network suite · six scenarios", suite_ids,
-                                        key="network_suite_selection")
-            chosen = section[section["suite_id"] == picked_suite].copy()
-            st.caption("Combined comparison across independently measured scenarios in the selected suite.")
-        else:
-            st.warning("Older network data have no suite identifier. Showing ONE recorded scenario; "
-                       "do not merge unrelated measurements as a six-scenario comparison.")
-            chosen = _saved_run_selector(section, kind)
-    else:
-        st.markdown("### Recorded results · select a single run")
-        chosen = _saved_run_selector(section, kind)
+        network_results(section)
+        return
+    st.markdown("### Recorded results · select a single run")
+    chosen = _saved_run_selector(section, kind)
     successes = int(chosen["success"].sum())
     m1, m2, m3 = st.columns(3)
     m1.metric("Queries", len(chosen))
@@ -205,29 +154,20 @@ def _visualize(kind: str, all_measurements: pd.DataFrame) -> None:
     m3.metric("Completion rate", f"{100 * successes / len(chosen):.1f}%")
     st.caption("Success percentages use the number of attempts **within each comparison group**, "
                "not the grand total of the experiment.")
-    stats_keys = (["server", "protocol"] if kind == "servers" else
-                  ["workers", "protocol"] if kind == "concurrency" else
-                  ["scenario", "protocol"])
+    stats_keys = ["server", "protocol"] if kind == "servers" else ["workers", "protocol"]
     stats = _summarize(chosen, stats_keys)
     st.markdown("### Comparative performance")
     if kind == "concurrency":
         plot_line(stats, "workers", "median_ms", "Median successful latency (ms)")
         plot_line(stats, "workers", "success_pct", "Request completion (%)")
     else:
-        x = "server" if kind == "servers" else "scenario"
+        x = "server"
         plot_bar(stats, x, "median_ms", "Median successful latency (ms)")
         plot_bar(stats, x, "success_pct", "Request completion (%)")
     st.dataframe(stats, use_container_width=True, hide_index=True)
     st.markdown("### Interactive replay of real saved queries")
     st.caption("Replay visualizes existing observations. Run Experiment sends fresh queries.")
-    if kind == "network" and chosen["run"].nunique() > 1:
-        candidates = sorted(chosen["run"].unique().tolist(), reverse=True)
-        replay_run = st.selectbox("Choose one scenario for replay", candidates,
-                                  key="network_replay_one")
-        playback = chosen[chosen["run"] == replay_run].copy()
-    else:
-        playback = chosen
-    render_replay(playback, kind=kind, heading=f"{LABELS[kind]} · recorded query replay")
+    render_replay(chosen, kind=kind, heading=f"{LABELS[kind]} · recorded query replay")
     if kind == "servers":
         st.caption("AdGuard Home and dnsproxy is a methodological adaptation, not a BIND/CoreDNS/Technitium replication. "
                    "Cache and filtering policies must be matched.")

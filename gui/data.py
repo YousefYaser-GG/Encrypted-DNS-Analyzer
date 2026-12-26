@@ -36,7 +36,18 @@ def load_measurements(directory: Path = RESULTS_DIR) -> tuple[pd.DataFrame, pd.D
                     meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     pass
-            frame["suite_id"] = str(meta.get("suite_id", ""))
+            if not isinstance(meta, dict):
+                meta = {}
+            frame["suite_id"] = str(meta.get("suite_id") or "")
+            frame["network_mode"] = str(meta.get("network_mode") or "")
+            frame["network_job_id"] = str(meta.get("network_job_id") or "")
+            profile = meta.get("network_impairment")
+            if not isinstance(profile, dict):
+                profile = {}
+            for column, field in (("added_rtt_ms", "added_rtt_ms"),
+                                  ("loss_pct", "configured_per_direction_loss_pct")):
+                value = profile.get(field)
+                frame[column] = float(value) if type(value) in (int, float) else float("nan")
             provenance.append({
                 "run": path.parent.name,
                 "suite_id": meta.get("suite_id", ""),

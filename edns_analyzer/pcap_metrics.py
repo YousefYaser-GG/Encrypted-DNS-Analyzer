@@ -26,15 +26,16 @@ def parse_tshark_tsv(contents: str) -> dict:
             length = int(frame_len)
         except ValueError:
             continue
+        # Recognize historical same-port captures and the dedicated lab ports.
         tports = tcp_ports.split(",")
         uports = udp_ports.split(",")
-        if protocol == "17" and "1053" in uports:
+        if protocol == "17" and {"1053", "11053"}.intersection(uports):
             label = "do53"
-        elif protocol == "17" and "8853" in uports:
+        elif protocol == "17" and {"8853", "18853"}.intersection(uports):
             label = "doq"
-        elif protocol == "6" and "8853" in tports:
+        elif protocol == "6" and {"8853", "18853"}.intersection(tports):
             label = "dot"
-        elif protocol == "6" and "8443" in tports:
+        elif protocol == "6" and {"8443", "18443"}.intersection(tports):
             label = "doh"
         else:
             label = "unclassified"

@@ -120,30 +120,61 @@ def normalize_request(payload: dict) -> dict:
 
     return normalized
 
-def enqueue_network(count: int) -> str:
-    """Queue one bounded network experiment only when the worker is available."""
-    import uuid
-    if count not in ALLOWED_COUNTS:
-        raise ValueError("Invalid network query count")
-    hb = read_json(HEARTBEAT)
-    if not hb or time.time() - float(hb.get("timestamp", 0)) > 7:
-        raise RuntimeError("Network lab worker is not running")
-    current = read_json(STATUS)
-    if current.get("state") in {"queued", "running"} or REQUEST.exists():
-        raise RuntimeError("A network experiment is already queued or running")
-    job_id = uuid.uuid4().hex[:12]
-    job = {"experiment": "network", "count": count, "id": job_id}
-    atomic_json(STATUS, {**job, "state": "queued", "updated": utc_now()})
-    atomic_json(REQUEST, job)
-    return job_id
+def enqueue_network(
+    count: int, *, mode: str = "full", scenario: str | None = None,
+    added_rtt_ms: float | None = None, loss_pct: float | None = None,
+) -> str:
+    """Serialize submission across dashboard sessions. Keep the worker's validation."""
+    from uuid import uuid4
+    import fcntl
+
+    request = {"experiment": "network", "count": count, "id": uuid4().hex[:12], "mode": mode}
+    if scenario is not None:
+        request["scenario"] = scenario
+    if added_rtt_ms is not None:
+        request["added_rtt_ms"] = added_rtt_ms
+    if loss_pct is not None:
+        request["loss_pct"] = loss_pct
+    job = normalize_request(request)
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "submit.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        hb = read_json(HEARTBEAT)
+        if not hb or time.time() - float(hb.get("timestamp", 0)) > 7:
+            raise RuntimeError("Network lab worker is not running")
+        if read_json(STATUS).get("state") in {"queued", "running"} or REQUEST.exists():
+            raise RuntimeError("A network experiment is already queued or running")
+        atomic_json(STATUS, {**job, "state": "queued", "updated": utc_now()})
+        try:
+            atomic_json(REQUEST, job)
+        except OSError:
+            atomic_json(STATUS, {**job, "state": "failed", "updated": utc_now()})
+            raise
+    return job["id"]
+
+
+def network_environment(job: dict) -> dict[str, str]:
+    """Pass only normalized selections. Explicitly reset inherited plan settings."""
+    job = normalize_request(job)
+    env = {key: val for key, val in os.environ.items() if not key.startswith("EDNS_")}
+    mode = job.get("mode", "full")
+    env.update({
+        "EDNS_LAB_CONFIG": "config/lab-controlled.yaml",
+        "EDNS_COUNT": str(job["count"]), "EDNS_JOB_ID": job["id"],
+        "EDNS_MODE": mode, "EDNS_PLAN_ONLY": "0", "PYTHONUNBUFFERED": "1",
+    })
+    if mode == "preset":
+        env["EDNS_SCENARIO"] = job["scenario"]
+    elif mode == "custom":
+        env["EDNS_RTT_MS"] = str(job["added_rtt_ms"])
+        env["EDNS_LOSS_PCT"] = str(job["loss_pct"])
+    return env
 
 
 def run_one(job: dict) -> int:
     job = normalize_request(job)
     args = ["bash", "scripts/run_network_suite.sh"]
-    env = os.environ.copy()
-    env.update({"EDNS_LAB_CONFIG": "config/lab-controlled.yaml",
-                "EDNS_COUNT": str(job["count"]), "PYTHONUNBUFFERED": "1"})
+    env = network_environment(job)
     # Must run from a user-owned interactive terminal with sudo prompts available.
     # Never elevate the Python UI server or run shell commands from form inputs.
     atomic_json(STATUS, {**job, "state": "running", "updated": utc_now()})
