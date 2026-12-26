@@ -4,6 +4,20 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
+CACHE=${EDNS_CACHE_MODE:-existing}
+CONNECTION=${EDNS_CONNECTION_MODE:-fresh}
+case "$CACHE" in existing|cold|warm|both) ;; *) echo 'Invalid cache policy' >&2; exit 2 ;; esac
+case "$CONNECTION" in fresh|reused|both) ;; *) echo 'Invalid connection policy' >&2; exit 2 ;; esac
+if [[ "$CACHE" == existing && "$CONNECTION" == both ]]; then
+  echo 'Select cold, warm or both for paired connections' >&2; exit 2
+fi
+if [[ "$CACHE" != existing && "${EDNS_LAB_CONFIG:-config/lab-controlled.yaml}" != config/lab-controlled.yaml ]]; then
+  echo 'Cache measurement requires the controlled fixture' >&2; exit 2
+fi
+echo "Cache policy: $CACHE | Connection policy: $CONNECTION"
+if [[ "$CACHE" != existing && ! "${EDNS_COUNT:-10}" =~ ^(5|10|20|30)$ ]]; then
+  echo 'Controlled cache count must be 5, 10, 20 or 30' >&2; exit 2
+fi
 PY="$ROOT/.venv/bin/python"
 [[ -x "$PY" ]] || { echo 'ERROR: missing .venv/bin/python'; exit 2; }
 CONFIG=${EDNS_LAB_CONFIG:-config/lab-controlled.yaml}
@@ -65,11 +79,15 @@ cleanup() {
 trap cleanup EXIT
 
 run_ns() {
+  local module=edns_analyzer.cli
+  if [[ "$1" == network && "${EDNS_CACHE_MODE:-existing}" != existing ]]; then
+    module=edns_analyzer.cache_lab
+  fi
   # Supply these four values after sudo and runuser have reset the environment.
   sudo ip netns exec edns-client runuser -u "$USER_NAME" -- \
     env "EDNS_SUITE_ID=${SUITE_ID:-}" "EDNS_NETWORK_MODE=${EDNS_MODE:-full}" \
         "EDNS_HOST_QDISC=${HOST_QDISC:-}" "EDNS_JOB_ID=${EDNS_JOB_ID:-}" \
-        "$PY" -m edns_analyzer.cli "$@"
+        "$PY" -m "$module" "$@"
 }
 
 check_dns() {
@@ -136,8 +154,13 @@ while IFS=' ' read -r name rtt loss <&3; do
     echo 'ERROR: unable to inspect edns-host' >&2
     exit 8
   }
-  run_ns network --config "$CONFIG" --scenario "$name" \
-    --added-rtt-ms "$rtt" --loss-pct "$loss" --count "$COUNT" --workers 1 --output results
+  flags=(--scenario "$name" --added-rtt-ms "$rtt" --loss-pct "$loss" --count "$COUNT"
+         --connection-mode "${EDNS_CONNECTION_MODE:-fresh}")
+  if [[ "${EDNS_CACHE_MODE:-existing}" == existing ]]; then
+    run_ns network --config "$CONFIG" "${flags[@]}" --workers 1 --output results
+  else
+    run_ns network "${flags[@]}" --cache-mode "$EDNS_CACHE_MODE"
+  fi
   bash scripts/lab.sh off
 done 3<<< "$PLAN"
 echo 'Real network scenarios completed. Explore saved results from the GUI.'

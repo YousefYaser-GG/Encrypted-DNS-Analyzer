@@ -123,19 +123,21 @@ def normalize_request(payload: dict) -> dict:
 def enqueue_network(
     count: int, *, mode: str = "full", scenario: str | None = None,
     added_rtt_ms: float | None = None, loss_pct: float | None = None,
+    cache_mode: str = "existing", connection_mode: str = "fresh",
 ) -> str:
     """Serialize submission across dashboard sessions. Keep the worker's validation."""
     from uuid import uuid4
     import fcntl
 
     request = {"experiment": "network", "count": count, "id": uuid4().hex[:12], "mode": mode}
+    request.update(cache_mode=cache_mode, connection_mode=connection_mode)
     if scenario is not None:
         request["scenario"] = scenario
     if added_rtt_ms is not None:
         request["added_rtt_ms"] = added_rtt_ms
     if loss_pct is not None:
         request["loss_pct"] = loss_pct
-    job = normalize_request(request)
+    job = normalize_job(request)
     STATE.mkdir(parents=True, exist_ok=True)
     with (STATE / "submit.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -153,12 +155,32 @@ def enqueue_network(
     return job["id"]
 
 
+def normalize_job(payload: dict) -> dict:
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid job")
+    fields = dict(payload)
+    cache = fields.pop("cache_mode", "existing")
+    connection = fields.pop("connection_mode", "fresh")
+    if cache not in ("existing", "cold", "warm", "both"):
+        raise ValueError("Invalid cache policy")
+    if connection not in ("fresh", "reused", "both"):
+        raise ValueError("Invalid connection policy")
+    if connection == "both" and cache == "existing":
+        raise ValueError("Compare connections with a controlled cache setting")
+    job = normalize_request(fields)
+    if cache != "existing" or connection != "fresh":
+        job.update(cache_mode=cache, connection_mode=connection)
+    return job
+
+
 def network_environment(job: dict) -> dict[str, str]:
     """Pass only normalized selections. Explicitly reset inherited plan settings."""
-    job = normalize_request(job)
+    job = normalize_job(job)
     env = {key: val for key, val in os.environ.items() if not key.startswith("EDNS_")}
     mode = job.get("mode", "full")
     env.update({
+        "EDNS_CACHE_MODE": job.get("cache_mode", "existing"),
+        "EDNS_CONNECTION_MODE": job.get("connection_mode", "fresh"),
         "EDNS_LAB_CONFIG": "config/lab-controlled.yaml",
         "EDNS_COUNT": str(job["count"]), "EDNS_JOB_ID": job["id"],
         "EDNS_MODE": mode, "EDNS_PLAN_ONLY": "0", "PYTHONUNBUFFERED": "1",
@@ -172,7 +194,7 @@ def network_environment(job: dict) -> dict[str, str]:
 
 
 def run_one(job: dict) -> int:
-    job = normalize_request(job)
+    job = normalize_job(job)
     args = ["bash", "scripts/run_network_suite.sh"]
     env = network_environment(job)
     # Must run from a user-owned interactive terminal with sudo prompts available.

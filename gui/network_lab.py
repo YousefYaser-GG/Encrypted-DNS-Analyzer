@@ -72,7 +72,17 @@ def network_controls() -> None:
         key="network_mode",
         disabled=busy,
     )
-    kwargs = {"mode": mode}
+    left, right = st.columns(2)
+    cache = left.selectbox("DNS cache", ["existing", "cold", "warm", "both"],
+                           format_func={"existing": "As configured", "cold": "Cold", "warm": "Warm",
+                                        "both": "Cold vs Warm"}.get, key="net_cache", disabled=busy)
+    options = ["fresh", "reused"] + (["both"] if cache != "existing" else [])
+    connection = right.selectbox("Connection mode", options, format_func=str.title,
+                                 key="net_connection_" + cache, disabled=busy)
+    st.session_state["network_cache_active"] = cache != "existing"
+    kwargs = {"mode": mode, "cache_mode": cache, "connection_mode": connection}
+    st.caption("Do53 uses UDP without a connection. Both measures it once per cache state. "
+               "Choose a controlled cache state to compare both connection policies.")
     if mode == "preset":
         name = st.selectbox(
             "Network preset",
@@ -135,11 +145,17 @@ def network_controls() -> None:
             hide_index=True,
             use_container_width=True,
         )
-    total = len(plans) * 4 * count
+    groups = 7 if connection == "both" else 4
+    phases = 2 if cache == "both" else 1
+    total = len(plans) * groups * count * phases
     st.caption(
-        f"{len(plans)} scenario(s) × 4 protocols × {count} queries = "
+        f"{len(plans)} scenario(s) × {groups} transport groups × {phases} phase(s) × {count} = "
         f"{total} planned attempts, excluding readiness checks."
     )
+    if cache == "warm":
+        st.caption(f"{total} additional priming requests are excluded from the metrics.")
+    if cache != "existing":
+        st.caption("Use the updated fixture. Cache results appear below, separately from earlier runs.")
     if not online:
         st.warning("Worker offline. Start it in Ubuntu as your normal user and refresh here.")
         st.code(
@@ -158,7 +174,11 @@ def network_controls() -> None:
         use_container_width=True,
     ):
         try:
-            st.session_state["pending_network_job"] = worker.enqueue_network(count, **kwargs)
+            job_id = worker.enqueue_network(count, **kwargs)
+            if cache == "existing":
+                st.session_state["pending_network_job"] = job_id
+            else:
+                st.session_state["pending_cache_job"] = job_id
         except (ValueError, RuntimeError, OSError) as exc:
             st.error(str(exc))
         else:
@@ -230,6 +250,13 @@ def network_results(frame: pd.DataFrame) -> None:
             else (_title(first) if len(block) == 1 else "Network suite")
         )
         prefix = "Single run · " if group.startswith("run/") else ""
+        encrypted = data.loc[(data["_group"] == group) & (data.protocol != "do53")]
+        if "connection_mode" in encrypted and not encrypted.empty:
+            policy = str(encrypted["connection_mode"].iloc[0])
+            if "reus" in policy.lower():
+                prefix += "Reused · "
+            elif "fresh" in policy.lower() or "new_connection" in policy.lower():
+                prefix += "Fresh · "
         labels[group] = f"{prefix}{title} · {len(block)} recorded · {group.split('/', 1)[1]}"
     manual = "compare/legacy"
     older = records[records["_group"].str.startswith("run/")]

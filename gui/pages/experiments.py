@@ -183,7 +183,19 @@ def render(frame: pd.DataFrame) -> None:
     st.divider()
     if kind == "network":
         _network_controls()
+        if st.session_state.get("network_cache_active"):
+            from ..cache_lab import recorded
+            recorded("network")
+            return
     elif kind == "servers":
+        mode = st.radio("Resolver experiment", ["Server comparison", "Cold vs Warm cache"],
+                        horizontal=True, key="resolver_experiment")
+        if mode == "Cold vs Warm cache":
+            from ..cache_lab import render_cache
+            render_cache()
+            return
+        st.caption("Match cache policies before comparing servers. Use Cold vs Warm cache "
+                   "to check each resolver independently.")
         _server_controls()
     else:
         _concurrency_controls()

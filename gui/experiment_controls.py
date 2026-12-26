@@ -19,11 +19,18 @@ PROTOCOLS = ("do53", "dot", "doh", "doq")
 
 def run_cli(cmd: list[str], *, timeout: int = 600, on_line=None) -> tuple[int, str]:
     """Run an approved CLI command with bounded time and incremental output."""
-    if not cmd or cmd[0] not in {"smoke", "servers", "concurrency"}:
+    if not cmd or cmd[0] not in {"smoke", "servers", "concurrency", "cache"}:
         raise ValueError("Only approved unprivileged experiment commands can run here")
     if timeout < 1 or timeout > 1800:
         raise ValueError("Invalid timeout")
-    args = [sys.executable, "-u", "-m", "edns_analyzer.cli", *cmd]
+    if cmd[0] == "cache":
+        if (len(cmd) != 7 or cmd[1] != "--server" or cmd[2] not in ("adguard", "dnsproxy", "both")
+                or cmd[3] != "--count" or cmd[4] not in ("5", "10", "20", "30")
+                or cmd[5] != "--connection-mode" or cmd[6] not in ("fresh", "reused", "both")):
+            raise ValueError("Invalid cache job")
+        args = [sys.executable, "-u", "-m", "edns_analyzer.cache_lab", "servers", *cmd[1:]]
+    else:
+        args = [sys.executable, "-u", "-m", "edns_analyzer.cli", *cmd]
     try:
         process = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, bufsize=1)

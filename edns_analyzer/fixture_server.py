@@ -14,6 +14,8 @@ import dns.rcode
 import dns.rdatatype
 import dns.rrset
 
+from .cache_observer import CACHE_NAME, TTL, record
+
 RECORDS = {
     "alpha.lab.test.": "198.51.100.42",
     "beta.lab.test.": "198.51.100.42",
@@ -30,7 +32,10 @@ def answer_wire(packet: bytes) -> bytes:
     else:
         q = query.question[0]
         name = q.name.to_text().lower()
-        if q.rdtype == dns.rdatatype.A and name in RECORDS:
+        probe = CACHE_NAME.fullmatch(name)
+        if q.rdtype == dns.rdatatype.A and probe and record(probe):
+            response.answer.append(dns.rrset.from_text(q.name, TTL, "IN", "A", "198.51.100.42"))
+        elif q.rdtype == dns.rdatatype.A and name in RECORDS:
             response.answer.append(dns.rrset.from_text(q.name, 60, "IN", "A", RECORDS[name]))
         elif name not in RECORDS:
             response.set_rcode(dns.rcode.NXDOMAIN)
