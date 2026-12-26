@@ -57,16 +57,16 @@ def available(kind, base):
     return groups
 
 
-def recorded(kind, base: Path = OUTPUT):
+def recorded(kind, base: Path = OUTPUT, *, explorer=False):
     st.markdown("### Recorded cache measurements")
-    if kind == "network":
+    if kind == "network" and not explorer:
         st.caption("Select As configured above to return to the original network results.")
     groups = available(kind, base)
     if not groups:
         st.info("No cache runs yet. Earlier experiments have no verified cache state.")
         return
     key = "cache_saved_" + kind
-    pending = st.session_state.get("pending_cache_job") if kind == "network" else None
+    pending = st.session_state.get("pending_cache_job") if kind == "network" and not explorer else None
     if pending:
         match = next((g for g, block in groups.items()
                       if next(iter(block.values()))[1].get("job_id") == pending), None)
@@ -102,8 +102,12 @@ def recorded(kind, base: Path = OUTPUT):
         return
     checks = stats.verified.astype(str).str.lower().eq("true")
     stats["verified"] = checks
-    st.write(f"{int(stats.successes.sum())}/{int(stats.attempts.sum())} successful queries · "
-             f"{int(checks.sum())}/{len(stats)} batches with verified cache evidence")
+    a, b, c, d = st.columns(4)
+    n, passed = int(stats.attempts.sum()), int(stats.successes.sum())
+    a.metric("Attempts", f"{n:,}")
+    b.metric("Successful", f"{passed:,}")
+    c.metric("Completion", f"{100 * passed / n:.2f}%" if n else "—")
+    d.metric("Verified batches", f"{int(checks.sum())} / {len(stats)}")
     if not checks.all():
         st.warning("Unverified batches are diagnostic only. Check forwarding and cache settings. "
                    "Loss, expiry and a failed first pass can also prevent confirmation.")

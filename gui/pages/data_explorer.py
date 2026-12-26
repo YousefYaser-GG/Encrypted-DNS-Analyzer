@@ -1,24 +1,39 @@
 """Transparent access to measured rows, run metadata and offline reports."""
 from __future__ import annotations
 
-from pathlib import Path
 import json
 
 import pandas as pd
 import streamlit as st
 
 from ..data import RESULTS_DIR
-from ..theme import hero
+from ..experiment_metrics import doh_setting, ordered_runs
+from ..theme import WIDE, hero
 
 
 def render(frame: pd.DataFrame, provenance: pd.DataFrame) -> None:
     hero("Results & provenance", "Reproducible datasets · downloadable raw observations · documented limitations", "RESEARCH DATA")
-    if frame.empty:
-        st.info("No data available. Use Live Lab to generate the first measured run.")
+    collection = st.radio("Collection", ["Standard runs", "Matched protocols",
+                                          "DoH single worker", "DoH under load",
+                                          "Network cache", "Server cache"],
+                          horizontal=True, key="explorer_collection")
+    if collection in {"Network cache", "Server cache"}:
+        from ..cache_lab import recorded
+        recorded("network" if collection == "Network cache" else "servers", explorer=True)
         return
-    runs = sorted(frame["run"].dropna().unique().tolist(), reverse=True)
+    if collection != "Standard runs":
+        from ..evaluation import history
+        history({"Matched protocols": "matched", "DoH single worker": "doh_check",
+                 "DoH under load": "doh_load"}[collection], "explorer")
+        return
+    if frame.empty:
+        st.info("No standard runs yet. Choose another collection or run a benchmark.")
+        return
+    runs = ordered_runs(frame)
     selection = st.selectbox("Select a measurement run", runs)
     chosen = frame[frame["run"] == selection]
+    if chosen.protocol.eq("doh").any():
+        st.caption("Recorded DoH policy · " + doh_setting(chosen))
     successes = chosen[chosen["success"]]
     # Two rows avoid truncated labels/values on narrower laptop screens.
     m1, m2 = st.columns(2)
@@ -26,15 +41,19 @@ def render(frame: pd.DataFrame, provenance: pd.DataFrame) -> None:
     m2.metric("Successful responses", str(len(successes)))
     m3, m4 = st.columns(2)
     m3.metric("Success rate", f"{100*len(successes)/len(chosen):.2f}%")
-    m4.metric("Median successful latency", f"{successes['latency_ms'].median():.2f} ms" if not successes.empty else "—")
+    m4.metric("Failed requests", str(len(chosen) - len(successes)))
     st.subheader("Raw query observations")
-    st.dataframe(chosen, use_container_width=True, hide_index=True, height=380)
+    if len(chosen) != len(successes) and st.checkbox("Show failed requests only"):
+        st.dataframe(chosen[~chosen.success], hide_index=True, **WIDE)
+        st.caption("The raw CSV download includes every request in this run.")
+    else:
+        st.dataframe(chosen, **WIDE, hide_index=True, height=380)
     st.download_button("Download raw data (CSV)", chosen.to_csv(index=False).encode("utf-8"),
                        file_name=f"{selection}_raw.csv", mime="text/csv")
     p = provenance[provenance["run"] == selection]
     st.subheader("Experiment provenance")
     if not p.empty:
-        st.dataframe(p, use_container_width=True, hide_index=True)
+        st.dataframe(p, **WIDE, hide_index=True)
     folder = RESULTS_DIR / selection
     metadata = folder / "metadata.json"
     if metadata.is_file():
@@ -52,4 +71,4 @@ def render(frame: pd.DataFrame, provenance: pd.DataFrame) -> None:
     if html_report.is_file():
         st.download_button("Download offline report (HTML)", html_report.read_bytes(),
                            file_name=f"{selection}_report.html", mime="text/html")
-    st.caption("Only real recorded queries are displayed. Certificate keys and local credentials are excluded from repository exports.")
+    st.caption("Review local names and file paths before sharing metadata.")

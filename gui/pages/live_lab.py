@@ -17,6 +17,8 @@ from time import monotonic
 
 import streamlit as st
 
+from ..theme import WIDE
+
 from ..animation import PROTOCOLS, flow_html, render_flow
 from ..data import ROOT, load_measurements
 from ..replay import render_replay
@@ -212,8 +214,8 @@ def _troubleshooting() -> None:
 def render() -> None:
     hero("Live laboratory", "Verify actual DNS answers, then record a measured concurrency run", "EXECUTION CENTER")
     st.subheader("Local environment")
-    checks = [("Admin web UI", 3001), ("DoH/2 TLS", 8443), ("DoT TLS", 8853), ("Plain DNS TCP", 1053)]
-    cols = st.columns(4)
+    checks = [("DoH/2 TLS", 8443), ("DoT TLS", 8853), ("Plain DNS TCP", 1053)]
+    cols = st.columns(3)
     for column, (label, port) in zip(cols, checks):
         column.metric(label, "Listening" if tcp_open(port) else "Offline", f"TCP {port}")
     st.caption("TCP ports show listeners only. A DNS upstream can still be broken. DoQ uses UDP/8853.")
@@ -222,11 +224,13 @@ def render() -> None:
         st.error("Local TLS trust certificate missing: certs/server.crt. Keep your existing Ubuntu certificate.")
         return
     st.subheader("01 · Transport health check")
+    cfg = st.selectbox("Workload", ["config/fixture-single.yaml", "config/default.yaml"],
+                       help="Use fixture-single only after enabling the local fixture upstream.")
     st.write("Run an actual DNS query over Do53, DoT, DoH/2 and DoQ. Watch the result for each transport below.")
-    if st.button("▶ Run four-protocol smoke test", type="primary", use_container_width=True):
-        all_passed, output = _smoke_run(heading="Verifying four DNS transports")
+    if st.button("▶ Run four-protocol smoke test", type="primary", **WIDE):
+        all_passed, output = _smoke_run(heading="Verifying four DNS transports", config_path=cfg)
         (st.success if all_passed else st.error)(
-            "All four real DNS queries passed with verified TLS." if all_passed
+            "All four queries passed. TLS was verified for DoT, DoH and DoQ." if all_passed
             else "The transport check failed; review the DNS server before benchmarking."
         )
         st.code(output, language="text")
@@ -249,14 +253,12 @@ def render() -> None:
         value=50,
         step=5
     )
-    cfg = st.selectbox("Workload", ["config/default.yaml", "config/fixture-single.yaml"],
-                       help="Use fixture-single only after enabling the local fixture upstream.")
     mode = st.selectbox(
         "Connection Mode",
         ["fresh", "reused"],
         key="live_connection_mode"
     )
-    if st.button("▶ Run measured concurrency experiment", use_container_width=True):
+    if st.button("▶ Run measured concurrency experiment", **WIDE):
         st.info("Checking transport health first so a broken DNS upstream cannot create a large all-timeout dataset…")
         all_passed, preflight = _smoke_run(heading="Preflight · validating DNS", config_path=cfg)
         if not all_passed:

@@ -1,4 +1,4 @@
-"""Monochrome Plotly charts built exclusively from observed DNS measurements.
+"""Transport Plotly charts built exclusively from observed DNS measurements.
 
 The chart layer never fabricates data or interpolates missing conditions.
 It chooses bars for single conditions and connected, observed lines for real trends.
@@ -11,12 +11,14 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from .theme import WIDE
+
 from .theme import DASHES, PALETTE, PROTO_LABELS
 
 _BACKGROUND = "#FFFFFF"
-_INK = "#171717"
-_MUTED = "#6B6B6B"
-_GRID = "#EDEDED"
+_INK = "#152D44"
+_MUTED = "#51677D"
+_GRID = "#E6EDF2"
 _ORDER = ["do53", "dot", "doh", "doq"]
 
 
@@ -25,7 +27,7 @@ def _axis_name(column: str) -> str:
         return "Successful queries (%)"
     if "ms" in column:
         return "Latency (ms)"
-    if column == "observed_qps":
+    if column in ("observed_qps", "qps"):
         return "Completed queries / second"
     return column.replace("_", " ").title()
 
@@ -65,7 +67,7 @@ def _data_present(frame: pd.DataFrame, x: str, y: str) -> bool:
 
 
 def _plot(fig: go.Figure) -> None:
-    st.plotly_chart(fig, use_container_width=True,
+    st.plotly_chart(fig, **WIDE,
                     config={"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
 
 
@@ -90,7 +92,7 @@ def plot_bar(frame, x: str, y: str, title: str, *, color: str = "protocol", grou
         labels = [PROTO_LABELS.get(str(v), str(v).upper()) for v in work[x]]
         fig.add_trace(go.Bar(x=labels, y=work[y], marker_color=colors,
                              marker_line=dict(color="#151515", width=.4),
-                             width=.60, text=[f"{v:.1f}" for v in work[y]],
+                             width=.60, text=[f"{v:.3f}" if v < 10 else f"{v:.1f}" for v in work[y]],
                              textposition="outside", textfont=dict(size=12, color=_INK),
                              cliponaxis=False,
                              hovertemplate="%{x}<br>%{y:.2f}<extra></extra>"))
@@ -107,7 +109,7 @@ def plot_bar(frame, x: str, y: str, title: str, *, color: str = "protocol", grou
             label = PROTO_LABELS.get(str(category), str(category).title())
             fig.add_trace(go.Bar(name=label, x=subset[x], y=subset[y],
                                  marker=dict(color=tint, line=dict(color="#1a1a1a", width=.35)),
-                                 text=[f"{v:.1f}" for v in subset[y]], textposition="outside",
+                                 text=[f"{v:.3f}" if v < 10 else f"{v:.1f}" for v in subset[y]] if len(work) <= 12 else None, textposition="outside",
                                  textfont=dict(color=_MUTED, size=10), cliponaxis=False,
                                  hovertemplate="%{x}<br>%{y:.2f}<extra>%{fullData.name}</extra>"))
     fig.update_layout(barmode="group" if groups else "stack")
@@ -137,7 +139,7 @@ def plot_line(frame, x: str, y: str, title: str, *, color: str = "protocol"):
         subset = subset.groupby(x, as_index=False)[y].median().sort_values(x)
         if subset.empty:
             continue
-        tint = PALETTE.get(str(cat), ["#171717", "#555555", "#888888", "#B9B9B9"][index % 4])
+        tint = PALETTE.get(str(cat), ["#152D44", "#555555", "#888888", "#B9B9B9"][index % 4])
         label = PROTO_LABELS.get(str(cat), str(cat).title())
         if len(subset) == 1:
             fig.add_trace(go.Bar(x=subset[x], y=subset[y], name=label, marker_color=tint))
@@ -148,11 +150,11 @@ def plot_line(frame, x: str, y: str, title: str, *, color: str = "protocol"):
                 line=dict(color=tint, width=3.6, dash=DASHES.get(str(cat), "solid"), shape="linear"),
                 marker=dict(size=9, symbol=["circle", "square", "diamond", "triangle-up"][index % 4],
                             color="#FFFFFF", line=dict(color=tint, width=2.4)),
-                hovertemplate="Workers %{x}<br>Measured median %{y:.2f}<extra>%{fullData.name}</extra>",
+                hovertemplate="Workers %{x}<br>%{y:.3f}<extra>%{fullData.name}</extra>",
             ))
     if not fig.data:
         st.info("No measured series to display.")
         return
     _style(fig, title, _axis_name(y), percent=y.endswith("pct"))
-    fig.update_xaxes(title="Concurrent workers")
+    fig.update_xaxes(title="Concurrent workers", tickvals=sorted(work[x].unique()))
     _plot(fig)

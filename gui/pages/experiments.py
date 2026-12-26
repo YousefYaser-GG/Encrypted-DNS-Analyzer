@@ -1,7 +1,7 @@
-"""Three independent, real-measurement experiment workspaces.
+"""Four independent, real-measurement experiment workspaces.
 
 Experiment 01 is run through an explicit user-owned terminal worker because
-NetEm requires sudo; 02 and 03 can execute directly from the GUI.
+NetEm requires sudo; 02 to 04 can execute directly from the GUI.
 """
 from __future__ import annotations
 
@@ -11,10 +11,12 @@ import time
 import pandas as pd
 import streamlit as st
 
+from ..theme import WIDE
+
 from ..charts import plot_bar, plot_line
 from ..data import load_measurements
 from ..experiment_controls import run_cli, smoke_ok, two_servers_ready
-from ..experiment_metrics import summarize_groups as _summarize
+from ..experiment_metrics import batch_summary, doh_setting
 from ..navigation import open_live_lab
 from ..replay import render_replay
 from ..theme import hero
@@ -24,6 +26,7 @@ LABELS = {
     "network": "01 · Network conditions",
     "servers": "02 · Server comparison",
     "concurrency": "03 · Concurrent queries",
+    "doh": "04 · DoH optimization",
 }
 
 
@@ -82,7 +85,7 @@ def _server_controls() -> None:
                "The GUI checks all eight protocol/server combinations before measuring.")
     count = st.select_slider("DNS queries per server and protocol", options=[5, 10, 20, 30, 50],
                              value=10, key="servers_count")
-    if st.button("▶ Run Server Comparison", type="primary", use_container_width=True,
+    if st.button("▶ Run Server Comparison", type="primary", **WIDE,
                  key="run_servers"):
         with st.spinner("Preflight: querying both servers on all four real transports…"):
             good, preflight = two_servers_ready()
@@ -114,7 +117,7 @@ def _concurrency_controls() -> None:
         ["fresh", "reused"],
         key="concurrency_connection_mode"
     )
-    if st.button("▶ Run Concurrent Queries", type="primary", use_container_width=True,
+    if st.button("▶ Run Concurrent Queries", type="primary", **WIDE,
                  key="run_concurrency_exp"):
         with st.spinner("Checking four protocols before the measured workload…"):
             code, output = run_cli(["smoke", "--config", cfg], timeout=60)
@@ -133,7 +136,7 @@ def _concurrency_controls() -> None:
                 timeout=900
             )
     st.button("Open Live Lab and animated smoke checks", key="go_live_lab", on_click=open_live_lab,
-              use_container_width=True)
+              **WIDE)
 
 
 def _visualize(kind: str, all_measurements: pd.DataFrame) -> None:
@@ -147,24 +150,31 @@ def _visualize(kind: str, all_measurements: pd.DataFrame) -> None:
         return
     st.markdown("### Recorded results · select a single run")
     chosen = _saved_run_selector(section, kind)
+    if chosen.protocol.eq("doh").any():
+        st.caption("Recorded DoH policy · " + doh_setting(chosen))
     successes = int(chosen["success"].sum())
     m1, m2, m3 = st.columns(3)
     m1.metric("Queries", len(chosen))
     m2.metric("Successful", successes)
     m3.metric("Completion rate", f"{100 * successes / len(chosen):.1f}%")
-    st.caption("Success percentages use the number of attempts **within each comparison group**, "
-               "not the grand total of the experiment.")
-    stats_keys = ["server", "protocol"] if kind == "servers" else ["workers", "protocol"]
-    stats = _summarize(chosen, stats_keys)
-    st.markdown("### Comparative performance")
-    if kind == "concurrency":
-        plot_line(stats, "workers", "median_ms", "Median successful latency (ms)")
-        plot_line(stats, "workers", "success_pct", "Request completion (%)")
-    else:
-        x = "server"
-        plot_bar(stats, x, "median_ms", "Median successful latency (ms)")
-        plot_bar(stats, x, "success_pct", "Request completion (%)")
-    st.dataframe(stats, use_container_width=True, hide_index=True)
+    dimension = "workers" if kind == "concurrency" else "server"
+    if dimension not in chosen:
+        st.warning("Missing comparison field in this saved file.")
+        return
+    stats = batch_summary(chosen, dimension)
+    fields = {"median_ms": "Median latency (ms)", "p95_ms": "P95 latency (ms)",
+              "success_pct": "Completion (%)", "observed_qps": "Completed queries per second"}
+    if stats.observed_qps.isna().any():
+        fields.pop("observed_qps")
+        st.caption("Per-batch timing is incomplete or ambiguous. Some rates are unavailable.")
+    metric = st.radio("Chart metric", list(fields), format_func=fields.get, horizontal=True,
+                      key=kind + "_standard_metric")
+    plot = plot_line if kind == "concurrency" else plot_bar
+    plot(stats, dimension, metric, fields[metric])
+    st.caption("Each group counts all attempts for completion and successful responses for latency.")
+    st.dataframe(stats.round(3), **WIDE, hide_index=True)
+    st.download_button("Download group summary", stats.to_csv(index=False),
+                       str(chosen.run.iloc[0]) + "_groups.csv", "text/csv", key=kind + "_export")
     st.markdown("### Interactive replay of real saved queries")
     st.caption("Replay visualizes existing observations. Run Experiment sends fresh queries.")
     render_replay(chosen, kind=kind, heading=f"{LABELS[kind]} · recorded query replay")
@@ -174,9 +184,9 @@ def _visualize(kind: str, all_measurements: pd.DataFrame) -> None:
 
 
 def render(frame: pd.DataFrame) -> None:
-    hero("Three independent experiments",
-         "Execute real benchmarks, inspect saved runs, compare metrics and replay observed DNS queries.",
-         "MEASURED NETWORK RESEARCH")
+    hero("Experiments",
+         "Choose a workload, run a measurement or inspect a previous result.",
+         "DNS research lab  /  Benchmarks")
     kind = st.radio("Choose experiment", list(LABELS),
                     format_func=lambda x: LABELS[x], horizontal=True,
                     key="experiment_family")
@@ -197,7 +207,17 @@ def render(frame: pd.DataFrame) -> None:
         st.caption("Match cache policies before comparing servers. Use Cold vs Warm cache "
                    "to check each resolver independently.")
         _server_controls()
+    elif kind == "doh":
+        from ..evaluation import render_doh
+        render_doh()
+        return
     else:
+        view = st.radio("Comparison", ["Standard run", "Matched protocols"],
+                        key="load_view", horizontal=True)
+        if view == "Matched protocols":
+            from ..evaluation import workspace
+            workspace("matched")
+            return
         _concurrency_controls()
     # GUI state is loaded fresh so newly written real measurements appear on the same page.
     fresh, _ = load_measurements()

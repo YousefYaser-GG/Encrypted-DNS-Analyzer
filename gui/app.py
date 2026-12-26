@@ -5,7 +5,7 @@ import streamlit as st
 
 from .data import load_measurements
 from .pages import data_explorer, experiments, live_lab, overview
-from .theme import set_theme
+from .theme import brand, legend, set_theme
 
 
 def main() -> None:
@@ -13,16 +13,16 @@ def main() -> None:
                        layout="wide", initial_sidebar_state="expanded")
     set_theme()
     with st.sidebar:
-        st.markdown("## ◈  EDNS ANALYZER")
-        st.caption("PERFORMANCE & RELIABILITY  /  v1.0")
-        st.divider()
+        brand()
+        st.markdown('<div class="ed-side-label">Workspace</div>', unsafe_allow_html=True)
         selection = st.radio("Navigation", ["Overview", "Experiments", "Live Lab", "Results Explorer"],
                              label_visibility="collapsed", key="nav_page")
         st.divider()
-        st.markdown("**AVAILABLE TRANSPORTS**")
-        st.caption("Do53 / UDP\n\nDoT / TLS\n\nDoH / HTTP/2\n\nDoQ / QUIC")
+        legend()
         st.divider()
-        st.caption("Real measurements only. Every run retains its provenance and reproducibility settings.")
+        st.markdown('<div class="ed-side-note">Review saved measurements offline. '
+                    'Use Live Lab to check services before a new run.</div>',
+                    unsafe_allow_html=True)
     frame, provenance = load_measurements()
     if selection == "Overview":
         overview.render(frame, provenance)

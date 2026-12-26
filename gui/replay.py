@@ -257,4 +257,9 @@ clearReplay();if(!allEvents.length){el('r-state').textContent='NO RECORDED DATA'
 
 def render_replay(frame: pd.DataFrame, *, kind: str, heading: str = "Query replay", height: int = 950) -> None:
     import streamlit.components.v1 as components
-    components.html(build_replay_html(frame, kind=kind, heading=heading), height=height, scrolling=False)
+    import streamlit as st
+    markup = build_replay_html(frame, kind=kind, heading=heading)
+    if hasattr(st, "iframe"):
+        st.iframe(markup, height=height)
+    else:
+        components.html(markup, height=height, scrolling=False)

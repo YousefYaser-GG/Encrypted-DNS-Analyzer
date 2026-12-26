@@ -1,4 +1,4 @@
-"""UI navigation helpers for the three independent research experiments.
+"""UI navigation helpers for the four independent research experiments.
 
 Called as native Streamlit button callbacks, before the next script rerun.
 """
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-EXPERIMENTS = {"network", "servers", "concurrency"}
+EXPERIMENTS = {"network", "servers", "concurrency", "doh"}
 
 
 def open_experiment(kind: str) -> None:

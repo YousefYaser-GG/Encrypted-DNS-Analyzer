@@ -6,6 +6,8 @@ import time
 
 import pandas as pd
 import streamlit as st
+
+from .theme import WIDE
 from edns_analyzer.network_scenarios import (
     MAX_LOSS_PCT,
     MAX_RTT_MS,
@@ -143,7 +145,7 @@ def network_controls() -> None:
                 ]
             ),
             hide_index=True,
-            use_container_width=True,
+            **WIDE,
         )
     groups = 7 if connection == "both" else 4
     phases = 2 if cache == "both" else 1
@@ -171,7 +173,7 @@ def network_controls() -> None:
         type="primary",
         key="run_network",
         disabled=busy or not online,
-        use_container_width=True,
+        **WIDE,
     ):
         try:
             job_id = worker.enqueue_network(count, **kwargs)
@@ -183,7 +185,7 @@ def network_controls() -> None:
             st.error(str(exc))
         else:
             st.rerun()
-    refresh.button("Refresh", key="refresh_network", use_container_width=True)
+    refresh.button("Refresh", key="refresh_network", **WIDE)
     if busy and online:
         _watch(str(status.get("id", "")))
     elif busy:
@@ -334,7 +336,7 @@ def network_results(frame: pd.DataFrame) -> None:
     table = ["condition", "protocol", "attempts", "completed", *METRICS]
     if group == manual:
         table.append("run")
-    st.dataframe(stats[table], hide_index=True, use_container_width=True)
+    st.dataframe(stats[table], hide_index=True, **WIDE)
     st.download_button(
         "Download selected summary",
         stats.to_csv(index=False),
