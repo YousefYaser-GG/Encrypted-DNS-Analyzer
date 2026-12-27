@@ -1,189 +1,107 @@
-# Encrypted DNS Performance & Reliability Analyzer
+# Encrypted DNS Analyzer
 
-<!-- dns-easy-start -->
-## Open the results
+How much time does encryption add to a DNS lookup? The answer depends on which connection the client uses, whether the resolver already knows the answer, and how much traffic is competing for resources. This project measures those effects for **Do53 (UDP), DoT (TLS), DoH (HTTP/2) and DoQ (QUIC)**.
 
-Choose **Code → Download ZIP** on the branch containing this guide. Extract the ZIP before opening files.
+[Explore the results online](https://yousefyaser-gg.github.io/Encrypted-DNS-Analyzer/) · [Download the offline viewer](https://github.com/YousefYaser-GG/Encrypted-DNS-Analyzer/releases/download/v2.0.0/Open_DNS_Analyzer.html) · [Get the source ZIP](https://github.com/YousefYaser-GG/Encrypted-DNS-Analyzer/archive/refs/tags/v2.0.0.zip) · [Release notes](docs/releases/v2.0.0.md)
 
-| Goal | How to start |
-|---|---|
-| Explore four recorded experiments | Double-click **Open_DNS_Analyzer.html**. Works offline in English and Arabic without Python, WSL or DNS services. |
-| Run the Streamlit dashboard on Windows | Install Python 3.12 and double-click **Start_Dashboard.cmd**. First launch needs internet. |
-| Run Streamlit on macOS, Linux or WSL | With Python 3.12 installed, run `python3 start_dashboard.py`. |
-| Run new measurements | Follow the lab setup below on Ubuntu or WSL2 with local DNS services. |
+**بالعربي** افتح [النتائج التفاعلية](https://yousefyaser-gg.github.io/Encrypted-DNS-Analyzer/) واختر العربية. تقدر تستعرض التجارب الأربع وتنزّل الجداول من غير تثبيت. [دليل التشغيل](EASY_START.md)
 
-[Setup and troubleshooting in English and Arabic](EASY_START.md)
+![Streamlit dashboard with the four experiment choices and a 40-query sample run](docs/images/dashboard.png)
 
-<!-- /dns-easy-start -->
+## Choose how to use the project
 
+| Goal | First step | Requirements |
+|---|---|---|
+| Inspect recorded results | Open the online viewer or double-click `Open_DNS_Analyzer.html` after downloading it. Choose a tab, adjust the filters, and download the displayed CSV. | Browser with JavaScript. The downloaded file works offline. |
+| Open the dashboard on Windows | Extract the source ZIP into a writable folder and double-click `Start_Dashboard.cmd`. | Python 3.12 recommended. The first setup downloads packages. |
+| Open the dashboard on Linux, WSL or macOS | Extract the source ZIP, open a terminal in the project folder and run `python3 start_dashboard.py`. | Python with venv support and internet for the first setup. |
+| Collect new measurements | Set up the [local lab](#run-the-local-lab) and verify the resolver. | Ubuntu or WSL2, local DNS services and a test certificate. |
 
-**A reproducible Linux benchmarking toolkit for DNS over UDP (Do53), DNS over TLS (DoT), DNS over HTTPS/2 (DoH), and DNS over QUIC (DoQ).**
+The launcher prints a local address starting at `http://127.0.0.1:8501`. Leave that terminal open. Use **Ctrl+C** to stop it. If you already activated the project environment, run `python start_dashboard.py --current-env`. Add `--no-browser` to open the printed address yourself.
 
-Measure DNS transport behavior across changing network conditions, resolver implementations, and concurrent request loads. All result plots and summaries are generated from observed queries; no benchmark results are hard-coded or simulated.
+The launcher imports missing run folders from `sample_results/` and preserves existing folders. Use `--no-samples` to skip that step. The nine original samples cover the first three experiment families. The bilingual HTML viewer includes a separate, fixed selection from all four studies. New measurements stay on your machine.
 
-> **Stage:** Implemented measurement framework and experiment automation. The end-to-end results depend on your live DNS servers and Linux network support. No unrun experiment is represented as completed.
+## Four experiments
 
-## Live dashboard: run each experiment separately
+| Study | Question | What to hold fixed |
+|---|---|---|
+| 01 · Network conditions | How do delay and packet loss affect completion and latency? | Resolver, cache policy, transport and connection mode. NetEm adds half the requested RTT each way and applies loss independently in each direction. |
+| 02 · Server comparison | How do AdGuard Home and dnsproxy respond to the same workload? | Fixture, query count, verified cache state and connection mode. |
+| 03 · Concurrent queries | How do response times and completed queries per second change at 1, 5, 10 and 20 workers? | Resolver, workload, timeout, number of attempts and round. Count the connectionless UDP reference once. |
+| 04 · DoH optimization | What changes when the same HTTP/2 client switches TCP_NODELAY off and on? | Worker count, connection policy, HTTP/2 implementation and workload. Inspect TCP opens alongside responses. |
 
-**Overview** has three clickable experiment cards. In **Experiments**, each suite has a working **Run** button, results view and saved-query Replay. Server Comparison and Concurrency run as the normal Python user. The **Network Conditions** run requires a local-only terminal worker for isolated NetEm/sudo access; see [GUI execution guide](docs/GUI_EXECUTION.md). Streamlit is **never run as root**. The GUI reports actual measurements only and does not synthesize DNS responses or packet traces.
+### A measured example
 
-**Quick start:** `bash scripts/start_dashboard.sh` (after activating `.venv` / installing dependencies). The app is bound to localhost (`127.0.0.1:8501`) so benchmarking controls are not exposed over the LAN. For a controlled study, start the DNS fixture and both resolvers as described in [experiment methodology](docs/experiments.md).
+In the local DoH load study, the effect of TCP_NODELAY varied with concurrency. The table reports the **mean of four batch medians**, in milliseconds, with 100 measured queries per batch. It covers three of the eight comparisons in the viewer.
 
-## What is inside?
+| Workers | Connection | Off (ms) | On (ms) | Median reduction |
+|---:|---|---:|---:|---:|
+| 1 | Reused | 44.497 | 1.032 | 97.68% |
+| 20 | Reused | 47.055 | 26.704 | 43.25% |
+| 20 | Fresh | 72.087 | 67.514 | 6.34% |
 
-| Experiment | Research question | Implementation |
-| :--- | :--- | :--- |
-| **01 · Network conditions** | How do RTT and packet loss affect DNS completion and latency? | Dedicated Linux network namespace + veth + NetEm + QUIC-capable TCP/UDP relay |
-| **02 · Resolver implementations** | How much do different resolver programs change DNS performance? | AdGuard Home versus dnsproxy, same local fixture upstream and TLS identity |
-| **03 · Concurrent load** | What happens to latency, completion, and client-observed throughput as workers increase? | Threaded per-transport batch runner with recorded individual requests |
+At 20 workers with fresh connections, average P95 stayed close to 89 ms in both settings. A lower median alone would miss that result. All 6,400 measured requests in this run succeeded. The measurements describe this local client and resolver. They do not establish the cause of every delay or predict performance on other networks.
 
-These experiments are **inspired by**, not identical replications of, three peer-reviewed studies. See [research basis](docs/research_basis.md) and [experiment protocol](docs/experiments.md).
+![Offline viewer showing 20 workers and reused DoH connections, with latency, P95 and throughput](docs/images/recorded-doh.png)
 
-### Features
+### Reading the evidence
 
-- Real DNS transactions over **Do53, DoT, DoH/2, DoQ** using `dnspython`.
-- TLS verification with a local trust certificate. **No `verify=False` shortcuts**.
-- Correct response validation: response question, DNS RCODE, answers, optional expected test IP.
-- Per-request timing, error classification, success/failure, answer count and DNS payload size.
-- Per-batch **median**, **nearest-rank P95**, **success percentage**, and **client-observed QPS**.
-- Repeatable, configurable workloads and randomized order with a recorded seed.
-- Result bundles with `raw.csv`, `summary.csv`, `metadata.json`, `report.html`, `charts/*.png`.
-- Modular four-page Streamlit GUI (`gui/`): overview, experimental comparisons, live lab, and raw-data explorer.
-- Safe in-app buttons for four-protocol smoke tests and controlled-count concurrency measurements.
-- Separate local DNS fixture upstream to avoid external-recursive and cache interference.
-- Unit and integration tests; GitHub Actions CI; safe defaults for credentials and generated data.
+- **Cache and connection state are independent.** A warm resolver can answer a lookup sent over a new connection. Check the cache verification counts before comparing batches.
+- **Success and latency use different denominators.** Completion includes all attempts. Latency percentiles use successful queries. A timed-out query still counts as a failure.
+- **Fresh** includes transport setup. **Reused** can move that cost outside the timing of a single query. Check batch elapsed time and observed throughput. Client processing contributes to both.
+- **DoH default** in the matched study has an unspecified socket setting. Use Experiment 04 for an explicit off/on comparison. The matched view selects complete, validated runs and cannot estimate failure rates from discarded runs.
+- **Reproducibility** depends on resolver configuration, package versions, host scheduling and network conditions. Record these with the run ID. Repeat measurements before generalizing.
 
-## Architecture
+## Run the local lab
 
-![Encrypted DNS system architecture](docs/assets/system_architecture.png)
-
-*Editable vector source: [system_architecture.svg](docs/assets/system_architecture.svg).*
-
-For Experiment 02, a second DNS server (`dnsproxy`) runs on different loopback ports and uses the **same local fixture upstream**.
-
-## Quick start — existing Ubuntu installation
-
-The following assumes that AdGuard Home already serves DNS on `127.0.0.1`, with
-Do53 `1053/UDP`, DoT `8853/TCP`, DoH/2 `8443/TCP`, DoQ `8853/UDP` and that
-`certs/server.crt` already exists. Dependencies are defined in `pyproject.toml` (no duplicate `requirements.txt` needed). The project does **not** install Docker or change the DNS configuration of Windows or Ubuntu.
+Follow the [fresh installation guide](docs/fresh-install.md) for the server binaries, forwarding and local TLS setup. Work from the project root in Ubuntu or WSL2. The network suite expects the environment at `.venv`.
 
 ```bash
-cd ~/Encrypted-DNS-Analyzer
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[all]'
-python -m edns_analyzer.cli smoke --config config/default.yaml
-python -m edns_analyzer.cli concurrency --config config/default.yaml --count 20
-streamlit run dashboard.py
-```
-
-Open **http://localhost:8501** on Windows. The dashboard reads actual `results/*/raw.csv` files; it will show an empty-state message until experiments have run.
-
-For a fully controlled 3-experiment benchmark, continue to [experiment setup](docs/experiments.md). For a new computer without AdGuard Home, use [fresh Linux installation](docs/fresh-install.md). For the command-based live demo, see [demo playbook](docs/demo.md).
-
-### Before the controlled benchmark
-
-1. Confirm all four transports pass the functional smoke test above.
-2. Start the deterministic DNS fixture at `127.0.0.1:15353` and point the **test** DNS server's upstream to it; test against `alpha.lab.test`, not the public internet.
-3. Disable DNS filtering and caches or document/control them explicitly.
-4. Use a dedicated veth path for network shaping; **never apply `tc netem` to Windows, WSL `eth0`, or the host `lo`**.
-5. Start the second DNS implementation and only then enable the two-server test configuration.
-
-## File structure
-
-```text
-Encrypted-DNS-Analyzer/
-├── README.md
-├── pyproject.toml
-├── dashboard.py           # GUI launcher
-├── gui/
-│   ├── app.py             # navigation and page composition
-│   ├── theme.py           # dark styling
-│   ├── data.py            # observed CSV and run metadata
-│   ├── charts.py          # consistent plot formatting
-│   └── pages/             # overview, experiments, live lab, results
-├── config/
-│   ├── default.yaml
-│   ├── controlled.yaml
-│   ├── lab.yaml
-│   ├── lab-controlled.yaml
-│   └── fixture-single.yaml
-├── edns_analyzer/
-│   ├── cli.py
-│   ├── config.py
-│   ├── transport.py
-│   ├── runner.py
-│   ├── metrics.py
-│   ├── plots.py
-│   ├── report.py
-│   ├── relay.py
-│   ├── fixture_server.py
-│   └── pcap_metrics.py
-├── scripts/
-│   ├── lab.sh
-│   ├── run_network_suite.sh
-│   ├── install_dnsproxy.sh
-│   ├── start_dnsproxy.sh
-│   ├── run_all.sh
-│   ├── quickstart.sh
-│   ├── capture_lab.sh
-│   ├── healthcheck.sh
-│   ├── start_dashboard.sh
-│   └── generate_local_certificate.sh
-├── docs/
-│   ├── architecture.md
-│   ├── assets/system_architecture.png
-│   ├── experiments.md
-│   ├── research_basis.md
-│   ├── demo.md
-│   └── troubleshooting.md
-├── tests/
-├── results/           # Generated: not committed to Git
-└── certs/             # Keep YOUR existing TLS files, never commit secrets
-```
-
-## Key methodology decisions
-
-- **Configurable connection modes:** The Network, Server Comparison, and Concurrency CLI commands expose `--connection-mode {fresh,reused}`.
-  - **Fresh:** Measures DNS transactions including new transport connection setup.
-  - **Reused:** Allows persistent transport connections where supported.
-  - Connection reuse and DNS cache state are separate experimental variables. Results should be interpreted according to the recorded connection policy.
-- **Failures count:** Timeout, certificate error, refused connection, invalid DNS answers are recorded as failures. Latency distribution is computed **only over successful queries**, while success rate includes **all attempts**.
-- **P95 definition:** nearest-rank 95th percentile of successful transaction latencies. See tests for reproducible edge cases.
-- **QPS meaning:** `successful_queries / measured_batch_wall_seconds`. This is **client-observed, end-to-end throughput**, not an estimate of server's maximum QPS. It includes Python runtime and connection setup overhead.
-- **DNS wire bytes ≠ network wire overhead:** We record encoded DNS response size, not QUIC/TLS/TCP packet sizes. For true wire overhead, capture an isolated lab link with `tcpdump` and analyse with Wireshark.
-- **Network shaping:** scripts configure half the desired added RTT on each veth direction. Reported loss percentage is configured **independently on each direction**; end-to-end packet loss probability is not equal to that number.
-- **Server comparison:** Only scientifically interpretable if both servers use the same upstream, cache policy, certificates and workload. AdGuard versus dnsproxy is a **methodological adaptation**, not an exact replication of BIND/CoreDNS/Technitium.
-
-## Tests, development and publishing
-
-```bash
 python -m pytest
-python -m compileall -q edns_analyzer dashboard.py
-# Optional lint:
-ruff check edns_analyzer tests
+bash scripts/healthcheck.sh
 ```
 
-This repository deliberately excludes private keys, certificates, passwords, virtual environments, downloaded server binaries, packet captures, and unreviewed results. See [security and troubleshooting](docs/troubleshooting.md).
-
-## Research and technical references
-
-Read [docs/research_basis.md](docs/research_basis.md). Key technical tools: [dnspython](https://dnspython.readthedocs.io/en/stable/query.html), [NetEm](https://man7.org/linux/man-pages/man8/tc-netem.8.html), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [dnsproxy](https://github.com/AdguardTeam/dnsproxy).
-
-**Distribution note:** No open-source license is included. Add a license before inviting public reuse.
-
-## Included benchmark samples
-
-The repository includes nine selected measured runs in
-`sample_results/`, covering all three experiment families.
-
-To load these samples into the dashboard:
+**1. Start the fixture.** Keep this process running in its own terminal.
 
 ```bash
-mkdir -p results
-cp -rn sample_results/. results/
-bash scripts/start_dashboard.sh
+python -m edns_analyzer.fixture_server --bind 127.0.0.1 --port 15353
 ```
 
-Original experimental measurements are preserved.
-Machine-specific usernames and hostnames have been redacted.
-These samples are illustrative and do not represent all runs.
+**2. Start the configured AdGuard Home instance.** Forward the `lab.test` zone to `127.0.0.1:15353`. The controlled profile expects DNS on 1053, DoT and DoQ on 8853, and DoH on 8443. Use the local localhost certificate and keep verification enabled. In a second terminal, activate the environment and check all four responses.
+
+```bash
+source .venv/bin/activate
+dig +short @127.0.0.1 -p 1053 alpha.lab.test A
+python -m edns_analyzer.cli smoke --config config/fixture-single.yaml
+```
+
+Expect `198.51.100.42` and four PASS lines. Resolve any failures before benchmarking.
+
+**3. Start only the services your experiment needs.** Activate `.venv` in each terminal. Leave each required process running separately.
+
+| Purpose | Command |
+|---|---|
+| Resolver comparisons with caching enabled | `EDNS_DNSPROXY_CACHE=1 bash scripts/start_dnsproxy.sh` |
+| Network conditions on the isolated lab interfaces | `python -m edns_analyzer.lab_worker` |
+| Dashboard using this environment | `python start_dashboard.py --current-env` |
+
+Run the worker and dashboard as your normal user. Enter any required sudo password only in the worker terminal. The lab uses a dedicated pair of virtual interfaces. Inspect them with `bash scripts/lab.sh status`.
+
+**4. Collect measurements.** Choose one experiment in the dashboard, or run these commands one at a time with other benchmarks idle.
+
+```bash
+python -m edns_analyzer.matched --count 100 --rounds 4
+python -m edns_analyzer.compare_doh --count 100 --rounds 4
+python scripts/check_doh_load.py --count 100
+```
+
+Use **Results Explorer** to inspect saved runs. The standard run directory contains `raw.csv`, `summary.csv`, `metadata.json` and an offline report. Cache and DoH studies use their own subdirectories under `results/`. Keep raw results, local server configurations, private keys and packet captures out of the public site.
+
+## Guides
+
+[Dashboard](docs/dashboard-guide.md) · [Network setup](docs/dynamic-network.md) · [Cache and connections](docs/cache-and-connections.md) · [Matched evaluation](docs/final-evaluation.md) · [DoH measurement](docs/doh-tcp.md) · [Research basis](docs/research_basis.md) · [Startup troubleshooting](EASY_START.md)
+
+This is an academic benchmarking project. No open-source license is included in this release.
