@@ -1,5 +1,22 @@
 # Encrypted DNS Performance & Reliability Analyzer
 
+<!-- dns-easy-start -->
+## Open the results
+
+Choose **Code → Download ZIP** on the branch containing this guide. Extract the ZIP before opening files.
+
+| Goal | How to start |
+|---|---|
+| Explore four recorded experiments | Double-click **Open_DNS_Analyzer.html**. Works offline in English and Arabic without Python, WSL or DNS services. |
+| Run the Streamlit dashboard on Windows | Install Python 3.12 and double-click **Start_Dashboard.cmd**. First launch needs internet. |
+| Run Streamlit on macOS, Linux or WSL | With Python 3.12 installed, run `python3 start_dashboard.py`. |
+| Run new measurements | Follow the lab setup below on Ubuntu or WSL2 with local DNS services. |
+
+[Setup and troubleshooting in English and Arabic](EASY_START.md)
+
+<!-- /dns-easy-start -->
+
+
 **A reproducible Linux benchmarking toolkit for DNS over UDP (Do53), DNS over TLS (DoT), DNS over HTTPS/2 (DoH), and DNS over QUIC (DoQ).**
 
 Measure DNS transport behavior across changing network conditions, resolver implementations, and concurrent request loads. All result plots and summaries are generated from observed queries; no benchmark results are hard-coded or simulated.
